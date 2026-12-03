@@ -149,9 +149,5 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_calendar" />
         </receiver>
-        <receiver android:name=".StepsWidget" android:exported="false" android:label="Tracker: Steps">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_steps" />
-        </receiver>
     </application>
 </manifest>
