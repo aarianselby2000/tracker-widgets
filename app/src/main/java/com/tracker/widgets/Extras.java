@@ -297,26 +297,37 @@ final class Extras {
 
     // ================= Calendar (your phone's calendars) =================
 
+    /** After this long with no taps on the Calendar it goes back to this month and the coming-up list (4.4). */
+    static final long CAL_IDLE = 60_000;
+
     static RemoteViews calendar(Context c, int wid) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_calendar);
         float k = Widgets.scale(c, wid);
         header(c, v, CalendarWidget.class, "");
-        LocalDate today = LocalDate.now(), first = today.withDayOfMonth(1);
-        v.setTextViewText(R.id.cal_month, today.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)).toUpperCase(Locale.US));
+        android.content.SharedPreferences pr = WidgetData.prefs(c);
+        String w = String.valueOf(wid);
+        // A minute with no taps: back to now.
+        if (System.currentTimeMillis() - pr.getLong("cal_touch_" + wid, 0) > CAL_IDLE)
+            pr.edit().remove("cal_day_" + wid).remove("cal_mon_" + wid).apply();
+        int mon = Math.max(-12, Math.min(12, pr.getInt("cal_mon_" + wid, 0)));
+        LocalDate today = LocalDate.now(), first = today.withDayOfMonth(1).plusMonths(mon);
+        v.setTextViewText(R.id.cal_month, first.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)).toUpperCase(Locale.US));
         Widgets.ts(v, R.id.cal_month, 17, k);
+        Pages.click(c, v, R.id.cal_prev, "op", "calmon", "wid", w, "to", String.valueOf(mon - 1));
+        Pages.click(c, v, R.id.cal_next, "op", "calmon", "wid", w, "to", String.valueOf(mon + 1));
+        Pages.click(c, v, R.id.cal_month, "op", "calmon", "wid", w, "to", "0");
         boolean ok = granted(c, Manifest.permission.READ_CALENDAR);
         note(v, R.id.cal_note, ok ? "" : "Open Tracker Widgets and tap Allow calendar to see your events.");
         ZoneId z = ZoneId.systemDefault(), utc = ZoneId.of("UTC");
         LocalDate gridStart = first.minusDays(first.getDayOfWeek().getValue() % 7), gridEnd = gridStart.plusWeeks(6);
-        // The day you tapped stays chosen until you tap it again (or ✕), or the month changes.
-        String w = String.valueOf(wid);
+        // The day you tapped stays chosen until you tap it again (or ✕), change month, or leave it a minute.
         LocalDate sel = null;
-        try { String x = WidgetData.prefs(c).getString("cal_day_" + wid, ""); if (!x.isEmpty()) sel = LocalDate.parse(x); } catch (Exception ignored) {}
+        try { String x = pr.getString("cal_day_" + wid, ""); if (!x.isEmpty()) sel = LocalDate.parse(x); } catch (Exception ignored) {}
         if (sel != null && (sel.isBefore(gridStart) || !sel.isBefore(gridEnd))) sel = null;
-        LocalDate until = today.plusDays(15).isAfter(gridEnd) ? today.plusDays(15) : gridEnd;
+        LocalDate until = mon == 0 && today.plusDays(15).isAfter(gridEnd) ? today.plusDays(15) : gridEnd;
         List<long[]> times = new ArrayList<>();
         List<String[]> info = new ArrayList<>();   // title, location, first day, day after the last
-        Set<LocalDate> busy = new HashSet<>();
+        Map<LocalDate, List<Integer>> dots = new HashMap<>();   // each day's event colors, in order, for its dots
         if (ok) {
             Uri.Builder ub = CalendarContract.Instances.CONTENT_URI.buildUpon();
             ContentUris.appendId(ub, gridStart.atStartOfDay(z).toInstant().toEpochMilli());
@@ -331,19 +342,19 @@ final class Extras {
                     if (allDay) { d0 = Instant.ofEpochMilli(bg).atZone(utc).toLocalDate(); d1 = Instant.ofEpochMilli(en).atZone(utc).toLocalDate(); }
                     else { d0 = Instant.ofEpochMilli(bg).atZone(z).toLocalDate(); d1 = Instant.ofEpochMilli(Math.max(bg, en - 1)).atZone(z).toLocalDate().plusDays(1); }
                     if (!d1.isAfter(d0)) d1 = d0.plusDays(1);
-                    for (LocalDate x = d0; x.isBefore(d1) && x.isBefore(d0.plusDays(40)); x = x.plusDays(1)) busy.add(x);
-                    times.add(new long[]{bg, en, allDay ? 1 : 0, cur.getInt(4)});
+                    int col = cur.getInt(4) | 0xFF000000;
+                    for (LocalDate x = d0; x.isBefore(d1) && x.isBefore(d0.plusDays(40)); x = x.plusDays(1)) dots.computeIfAbsent(x, q -> new ArrayList<>()).add(col);
+                    times.add(new long[]{bg, en, allDay ? 1 : 0, col});
                     info.add(new String[]{cur.getString(0) == null ? "(no title)" : cur.getString(0), cur.getString(5) == null ? "" : cur.getString(5), d0.toString(), d1.toString()});
                 }
             } catch (Exception ignored) {}
         }
-        // the month grid: tap a day to see it below
+        // The month grid: tap a day to see it below. Up to 3 dots a day, in its events' calendar colors (yours only).
         v.removeAllViews(R.id.cal_grid);
         int[][] cell = {{R.id.c0, R.id.c0_bg, R.id.c0_t, R.id.c0_d}, {R.id.c1, R.id.c1_bg, R.id.c1_t, R.id.c1_d}, {R.id.c2, R.id.c2_bg, R.id.c2_t, R.id.c2_d},
                 {R.id.c3, R.id.c3_bg, R.id.c3_t, R.id.c3_d}, {R.id.c4, R.id.c4_bg, R.id.c4_t, R.id.c4_d}, {R.id.c5, R.id.c5_bg, R.id.c5_t, R.id.c5_d}, {R.id.c6, R.id.c6_bg, R.id.c6_t, R.id.c6_d}};
         LocalDate d = gridStart;
-        int weeks = 0;
-        for (int wk = 0; wk < 6 && (wk == 0 || d.getMonth() == first.getMonth()); wk++, weeks++) {
+        for (int wk = 0; wk < 6 && (wk == 0 || d.getMonth() == first.getMonth()); wk++) {
             RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.item_cal_week);
             for (int i = 0; i < 7; i++, d = d.plusDays(1)) {
                 boolean inMonth = d.getMonth() == first.getMonth(), isToday = d.equals(today), isSel = d.equals(sel), filled = isToday || isSel;
@@ -351,56 +362,82 @@ final class Extras {
                 row.setTextColor(cell[i][2], filled ? 0xFF12161B : !inMonth ? 0xFF4A525E : d.isBefore(today) ? Widgets.MUTED : Widgets.INK);
                 row.setViewVisibility(cell[i][1], filled ? View.VISIBLE : View.INVISIBLE);
                 row.setInt(cell[i][1], "setColorFilter", isToday ? 0xFFF0AC55 : 0xFF6B9CEC);
-                row.setTextViewText(cell[i][3], busy.contains(d) && !filled ? "•" : "");
+                android.text.SpannableStringBuilder dt = new android.text.SpannableStringBuilder();
+                List<Integer> dc = dots.get(d);
+                if (dc != null && !filled && inMonth) {
+                    List<Integer> seen = new ArrayList<>();
+                    for (int col : dc) if (!seen.contains(col) && seen.size() < 3) seen.add(col);
+                    for (int col : seen) { int s0 = dt.length(); dt.append("•"); dt.setSpan(new android.text.style.ForegroundColorSpan(col), s0, dt.length(), 0); }
+                }
+                row.setTextViewText(cell[i][3], dt);
+                row.setTextViewTextSize(cell[i][3], TypedValue.COMPLEX_UNIT_SP, 11);
                 row.setTextViewTextSize(cell[i][2], TypedValue.COMPLEX_UNIT_SP, 12.5f * k);
                 Pages.click(c, row, cell[i][0], "op", "calday", "wid", w, "to", isSel ? "" : d.toString());
             }
             v.addView(R.id.cal_grid, row);
         }
-        JSONArray items = new JSONArray();   // the list's rows (Pages.row format), drawn by ListService kind "cal"
-        int[] sz = Widgets.sizeDp(c, wid);
-        int shown = 0, more = 0;
-        if (sel != null) {
-            // the chosen day: everything on it, morning to night
-            v.setTextViewText(R.id.cal_list_h, (sel.equals(today) ? "TODAY" : sel.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.US)).toUpperCase(Locale.US)) + "   ✕");
-            Pages.click(c, v, R.id.cal_list_h, "op", "calday", "wid", w, "to", "");
+        // Miranda's days from the Tracker (today and the next 6), [start, end, title, category, shared, place].
+        Map<LocalDate, JSONArray> mi = new HashMap<>();
+        JSONObject sd = WidgetData.w(c).optJSONObject("s");
+        if (sd != null) {
+            try { mi.put(LocalDate.parse(sd.optString("date")), sd.optJSONArray("mi")); } catch (Exception ignored) {}
+            JSONArray ds = sd.optJSONArray("days");
+            for (int i = 0; ds != null && i < ds.length(); i++) {
+                JSONObject x = ds.optJSONObject(i);
+                if (x != null) try { mi.put(LocalDate.parse(x.optString("date")), x.optJSONArray("mi")); } catch (Exception ignored) {}
+            }
+        }
+        // Which days the list shows: the chosen day; else this month from now (about 2 weeks); else that whole month.
+        LocalDate from, to;
+        if (sel != null) { from = sel; to = sel.plusDays(1); }
+        else if (mon == 0) { from = today; to = until; }
+        else { from = first; to = first.plusMonths(1); }
+        v.setTextViewText(R.id.cal_list_h, "✕");
+        v.setViewVisibility(R.id.cal_list_h, sel != null ? View.VISIBLE : View.GONE);
+        Pages.click(c, v, R.id.cal_list_h, "op", "calday", "wid", w, "to", "");
+        JSONArray items = new JSONArray();   // ListService kind "cal": ["calday", label, today?] and ["cal2", mine, hers]
+        long now = System.currentTimeMillis();
+        for (LocalDate day = from; day.isBefore(to); day = day.plusDays(1)) {
+            List<JSONArray> me = new ArrayList<>(), her = new ArrayList<>();
             for (int i = 0; i < times.size(); i++) {
                 long[] t = times.get(i);
                 String[] in = info.get(i);
                 LocalDate d0 = LocalDate.parse(in[2]), d1 = LocalDate.parse(in[3]);
-                if (sel.isBefore(d0) || !sel.isBefore(d1)) continue;
+                if (day.isBefore(d0) || !day.isBefore(d1)) continue;
+                if (sel == null && day.equals(today) && t[1] < now) continue;   // what's over today drops off the coming-up list
                 String when;
                 if (t[2] == 1) when = "all day";
                 else {
                     LocalDateTime st = Instant.ofEpochMilli(t[0]).atZone(z).toLocalDateTime(), en = Instant.ofEpochMilli(t[1]).atZone(z).toLocalDateTime();
-                    when = (d0.equals(sel) ? Widgets.clock(st.getHour() * 60 + st.getMinute()) : "…") + " – "
-                            + (en.toLocalDate().equals(sel) ? Widgets.clock(en.getHour() * 60 + en.getMinute()) : "…");
+                    when = (d0.equals(day) ? Widgets.clock(st.getHour() * 60 + st.getMinute()) : "…") + " – "
+                            + (en.toLocalDate().equals(day) ? Widgets.clock(en.getHour() * 60 + en.getMinute()) : "…");
                 }
-                String col = String.format("#%06X", 0xFFFFFF & (int) t[3]);
-                items.put(new JSONArray().put("row").put(in[0]).put(when).put(in[1]).put(col).put(""));
-                shown++;
+                me.add(new JSONArray().put(in[0]).put(when + (in[1].isEmpty() ? "" : " · " + in[1])).put((int) t[3]));
             }
-            if (ok && shown == 0) items.put(new JSONArray().put("note").put("Nothing on this day."));
-            calList(c, v, wid, items);
-            return v;
+            JSONArray m = mi.get(day);
+            int nowMin = java.time.LocalTime.now().getHour() * 60 + java.time.LocalTime.now().getMinute();
+            for (int i = 0; m != null && i < m.length(); i++) {
+                JSONArray e = m.optJSONArray(i);
+                if (e == null || "sleep".equals(e.optString(3))) continue;
+                int s0 = e.optInt(0), e0 = e.optInt(1);
+                if (sel == null && day.equals(today) && (e0 > s0 ? e0 : e0 + 1440) <= nowMin) continue;
+                String col = ListService.CAT.containsKey(e.optString(3)) ? ListService.CAT.get(e.optString(3)) : "#EE77AE";
+                String place = e.optString(5);
+                her.add(new JSONArray().put((e.optInt(4) == 1 ? "♥ " : "") + e.optString(2))
+                        .put(Widgets.clock(s0) + " – " + Widgets.clock(e0) + (place.isEmpty() ? "" : " · " + place)).put(android.graphics.Color.parseColor(col)));
+            }
+            if (me.isEmpty() && her.isEmpty() && sel == null) continue;
+            String label = day.equals(today) ? "TODAY · " + day.format(DateTimeFormatter.ofPattern("EEE M/d", Locale.US))
+                    : day.equals(today.plusDays(1)) ? "TOMORROW · " + day.format(DateTimeFormatter.ofPattern("EEE M/d", Locale.US))
+                    : day.format(DateTimeFormatter.ofPattern(sel != null ? "EEEE, MMM d" : "EEE M/d", Locale.US));
+            items.put(new JSONArray().put("calday").put(label.toUpperCase(Locale.US)).put(day.equals(today) ? 1 : 0));
+            boolean known = m != null;   // Miranda's side is only known for the Tracker's 7 days
+            int n = Math.max(1, Math.max(me.size(), her.size()));
+            for (int i = 0; i < n; i++)
+                items.put(new JSONArray().put("cal2").put(i < me.size() ? me.get(i) : i == 0 ? "none" : "")
+                        .put(i < her.size() ? her.get(i) : i == 0 && known ? "none" : ""));
         }
-        // coming up: from now, all of it (the list scrolls)
-        v.setTextViewText(R.id.cal_list_h, "COMING UP  ·  TAP A DAY");
-        long now = System.currentTimeMillis();
-        for (int i = 0; i < times.size(); i++) {
-            long[] t = times.get(i);
-            if (t[1] < now) continue;
-            String[] in = info.get(i);
-            LocalDate day = LocalDate.parse(in[2]);
-            if (day.isBefore(today)) day = today;
-            String dayLabel = day.equals(today) ? "Today" : day.equals(today.plusDays(1)) ? "Tomorrow" : day.format(DateTimeFormatter.ofPattern("EEE M/d", Locale.US));
-            LocalDateTime st = Instant.ofEpochMilli(t[0]).atZone(z).toLocalDateTime();
-            String when = t[2] == 1 ? "all day" : Widgets.clock(st.getHour() * 60 + st.getMinute());
-            String col = String.format("#%06X", 0xFFFFFF & (int) t[3]);
-            items.put(new JSONArray().put("row").put(in[0]).put(when).put(dayLabel + (in[1].isEmpty() ? "" : " · " + in[1])).put(col).put(""));
-            shown++;
-        }
-        if (ok && shown == 0) items.put(new JSONArray().put("note").put("Nothing in the next two weeks."));
+        if (ok && items.length() == 0) items.put(new JSONArray().put("note").put(mon == 0 ? "Nothing in the next two weeks." : "Nothing this month."));
         calList(c, v, wid, items);
         return v;
     }

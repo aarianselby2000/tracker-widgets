@@ -205,7 +205,7 @@ public class ListService extends RemoteViewsService {
             if (kind.equals("acct")) return account(r.optJSONObject(0), pos);
             if (kind.equals("foods")) return foodRow(r);
             if (kind.equals("steps")) return stepDay(r);
-            if (kind.equals("cal")) return Pages.row(c, r, k);
+            if (kind.equals("cal")) return calRow(r);
             if (kind.equals("health")) return healthPage(r.optString(0));
             if (kind.equals("days")) return dayPage(r.optJSONObject(0), pos, rows.size());
             return event(r);
@@ -561,6 +561,36 @@ public class ListService extends RemoteViewsService {
                     v.setOnClickFillInIntent(ids[i][0], new Intent(base).putExtra("do", "add").putExtra("card", cards[i][1]));
                 }
             } else v.setViewVisibility(R.id.i_cards, View.GONE);
+            return v;
+        }
+
+        /** The Calendar's list: a day header, or your event and Miranda's side by side (4.4); anything else as Pages.row. */
+        RemoteViews calRow(JSONArray r) {
+            String t = r.optString(0);
+            if ("calday".equals(t)) {
+                RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.item_inbox_head);
+                h.setTextViewText(R.id.ih_t, r.optString(1));
+                h.setTextColor(R.id.ih_t, r.optInt(2) == 1 ? 0xFFF0AC55 : Widgets.MUTED);
+                Widgets.ts(h, R.id.ih_t, 11.5f, k);
+                return h;
+            }
+            if (!"cal2".equals(t)) return Pages.row(c, r, k);
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.item_cal2);
+            int[][] ids = {{R.id.ca, R.id.ca_bar, R.id.ca_t, R.id.ca_m, R.id.ca_none, R.id.ca_gap}, {R.id.cm, R.id.cm_bar, R.id.cm_t, R.id.cm_m, R.id.cm_none, R.id.cm_gap}};
+            for (int side = 0; side < 2; side++) {
+                int[] p = ids[side];
+                JSONArray e = r.optJSONArray(side + 1);
+                String o = e == null ? r.optString(side + 1) : "";
+                v.setViewVisibility(p[0], e != null ? View.VISIBLE : View.GONE);
+                v.setViewVisibility(p[4], e == null && "none".equals(o) ? View.VISIBLE : View.GONE);
+                v.setViewVisibility(p[5], e == null && !"none".equals(o) ? View.VISIBLE : View.GONE);
+                if (e == null) continue;
+                v.setInt(p[1], "setColorFilter", e.optInt(2, 0xFF6B9CEC));
+                v.setTextViewText(p[2], e.optString(0));
+                v.setTextViewText(p[3], e.optString(1));
+                Widgets.ts(v, p[2], 11.5f, k);
+                Widgets.ts(v, p[3], 10.5f, k);
+            }
             return v;
         }
 

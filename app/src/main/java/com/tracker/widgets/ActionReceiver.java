@@ -38,10 +38,18 @@ public class ActionReceiver extends BroadcastReceiver {
             Widgets.update(c, StepsWidget.class);
             return;
         }
-        if (op.equals("calday")) {   // Calendar: show a day's events (empty = back to coming up)
+        if (op.equals("calday") || op.equals("calmon")) {   // Calendar: a day's events (empty = back to coming up), or ‹ › months
             int wid = num(i.getStringExtra("wid"));
             String to = i.getStringExtra("to");
-            if (wid != -1) WidgetData.prefs(c).edit().putString("cal_day_" + wid, to == null ? "" : to).apply();
+            if (wid != -1) {
+                android.content.SharedPreferences.Editor e = WidgetData.prefs(c).edit().putLong("cal_touch_" + wid, System.currentTimeMillis());
+                if (op.equals("calday")) e.putString("cal_day_" + wid, to == null ? "" : to);
+                else e.putInt("cal_mon_" + wid, num(to)).remove("cal_day_" + wid);
+                e.apply();
+                // A minute after the last tap, back to this month and the coming-up list.
+                androidx.work.WorkManager.getInstance(c).enqueueUniqueWork("cal-reset-" + wid, androidx.work.ExistingWorkPolicy.REPLACE,
+                        new androidx.work.OneTimeWorkRequest.Builder(CalResetWorker.class).setInitialDelay(Extras.CAL_IDLE + 2000, java.util.concurrent.TimeUnit.MILLISECONDS).build());
+            }
             Widgets.update(c, CalendarWidget.class);
             return;
         }
