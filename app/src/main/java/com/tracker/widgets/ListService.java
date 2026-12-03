@@ -101,14 +101,21 @@ public class ListService extends RemoteViewsService {
                     if (x != null) { rows.add(x); today.add(x.optString(0).toLowerCase(java.util.Locale.US)); }
                 }
                 if (rows.isEmpty()) rows.add(new JSONArray().put("__head").put("Nothing logged yet today"));
-                JSONArray rc = h != null ? h.optJSONArray("recent") : null;   // [name, kcal, p, c, f, serving], most recent first
+                // The foods logged most (Tracker 93+: "common", [name, kcal, p, c, f, serving, score, times logged]); older data: "recent".
+                boolean common = h != null && h.has("common");
+                JSONArray rc = h != null ? h.optJSONArray(common ? "common" : "recent") : null;
                 boolean head = false;
                 for (int i = 0; rc != null && i < rc.length(); i++) {
                     JSONArray x = rc.optJSONArray(i);
                     if (x == null || today.contains(x.optString(0).toLowerCase(java.util.Locale.US))) continue;
-                    if (!head) { rows.add(new JSONArray().put("__head").put("Recent  ·  ＋ adds it again")); head = true; }
-                    rows.add(new JSONArray().put(x.optString(0)).put(x.optInt(1)).put("").put(x.optInt(2)).put(x.optInt(3)).put(x.optInt(4))
-                            .put(x.optString(5)).put("").put("recent"));
+                    if (!head) { rows.add(new JSONArray().put("__head").put((common ? "Common" : "Recent") + "  ·  ＋ adds it again")); head = true; }
+                    int n = x.optInt(7, 0);
+                    String sv = x.optString(5);
+                    if (n >= 2) sv = "logged " + n + "×" + (sv.isEmpty() ? "" : " · " + sv);
+                    JSONArray row = new JSONArray().put(x.optString(0)).put(x.optInt(1)).put("").put(x.optInt(2)).put(x.optInt(3)).put(x.optInt(4))
+                            .put(sv).put("").put(common ? "common" : "recent");
+                    if (x.opt(6) instanceof Number) row.put(x.opt(6));
+                    rows.add(row);
                 }
             } else if (kind.equals("cal")) {
                 // The Calendar widget's list, as Extras.calendar laid it out.

@@ -23,7 +23,7 @@ public class ActionReceiver extends BroadcastReceiver {
         if (op.equals("acct")) {   // Money: bring an account's card to the front
             int wid = num(i.getStringExtra("wid"));
             if (wid != -1) WidgetData.prefs(c).edit().putInt("money_front_" + wid, num(i.getStringExtra("to"))).apply();
-            Widgets.updateAll(c);
+            Widgets.update(c, MoneyWidget.class);
             return;
         }
         if (op.equals("stepday") || op.equals("steppage")) {   // Steps: which day shows big, which week the strip shows
@@ -35,14 +35,14 @@ public class ActionReceiver extends BroadcastReceiver {
                 else ed.putInt("steps_page_" + wid, Math.max(0, num(to)));
                 ed.apply();
             }
-            Widgets.updateAll(c);
+            Widgets.update(c, StepsWidget.class);
             return;
         }
         if (op.equals("calday")) {   // Calendar: show a day's events (empty = back to coming up)
             int wid = num(i.getStringExtra("wid"));
             String to = i.getStringExtra("to");
             if (wid != -1) WidgetData.prefs(c).edit().putString("cal_day_" + wid, to == null ? "" : to).apply();
-            Widgets.updateAll(c);
+            Widgets.update(c, CalendarWidget.class);
             return;
         }
         if (op.equals("day") || op.equals("page")) {   // which day or tab a widget shows: nothing to send
@@ -51,7 +51,7 @@ public class ActionReceiver extends BroadcastReceiver {
             if (op.equals("day")) WidgetData.prefs(c).edit().putInt("sched_day_" + wid, to)
                     .putString("sched_day_on_" + wid, java.time.LocalDate.now().toString()).apply();
             else WidgetData.prefs(c).edit().putInt("page_" + i.getStringExtra("section") + "_" + wid, to).apply();
-            Widgets.updateAll(c);
+            Widgets.updateOf(c, wid);
             return;
         }
         if (!WidgetData.canSend(c)) {
@@ -68,10 +68,13 @@ public class ActionReceiver extends BroadcastReceiver {
                     msg = "+" + Widgets.fmt(oz) + " oz water";
                     break;
                 }
-                case "supps": {
+                case "supps": {   // which: "vit" (morning vitamins) or "cr" (creatine at night); none = both
                     boolean on = !"false".equals(i.getStringExtra("on"));
+                    String which = i.getStringExtra("which");
                     e.put("on", on);
-                    msg = on ? "Supplements checked" : "Supplements unchecked";
+                    if ("vit".equals(which) || "cr".equals(which)) e.put("which", which);
+                    String what = "vit".equals(which) ? "Vitamins" : "cr".equals(which) ? "Creatine" : "Supplements";
+                    msg = what + (on ? " checked" : " unchecked");
                     break;
                 }
                 case "sleep": {
@@ -84,7 +87,7 @@ public class ActionReceiver extends BroadcastReceiver {
                     e.put("do", i.getStringExtra("do"));
                     msg = "Study timer started";
                     break;
-                case "food": {   // ＋ on a food in the Health widget: the Tracker logs the same food again with its saved numbers
+                case "food": {   // ＋ on a food in the Health widget: the Tracker logs the same food again with the numbers it was logged with
                     String name = i.getStringExtra("again");
                     if (name == null || name.isEmpty()) return;
                     e.put("text", name).put("again", name);
@@ -109,7 +112,14 @@ public class ActionReceiver extends BroadcastReceiver {
                     return;
             }
             Phone.send(c, e);
-            Widgets.updateAll(c);
+            // Redraw only the widget the entry shows up in (a full redraw also rescans screen time and the calendar).
+            switch (op) {
+                case "water": case "supps": case "food": Widgets.update(c, FoodWidget.class); break;
+                case "sleep": case "study": Widgets.update(c, ScheduleWidget.class); break;
+                case "prog": Widgets.update(c, DeadlinesWidget.class); break;
+                case "sug": Widgets.update(c, InboxWidget.class, MoneyWidget.class, FoodWidget.class); break;
+                default: Widgets.update(c);
+            }
             if (msg != null) Toast.makeText(c, msg, Toast.LENGTH_SHORT).show();
         } catch (Exception ignored) {}
     }

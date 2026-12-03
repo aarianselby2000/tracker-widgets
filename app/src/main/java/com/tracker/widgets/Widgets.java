@@ -39,11 +39,26 @@ final class Widgets {
     static final int OVERDUE_BG = 0xFF5C6662;
 
     /** Redraws every placed widget of every kind. */
-    static void updateAll(Context c) {
+    static void updateAll(Context c) { update(c); }
+
+    /** Redraws the placed widget that has this id, and only its kind (a tap on a widget changes only that widget). */
+    static void updateOf(Context c, int wid) {
+        try {
+            android.appwidget.AppWidgetProviderInfo info = AppWidgetManager.getInstance(c).getAppWidgetInfo(wid);
+            if (info != null) { update(c, Class.forName(info.provider.getClassName())); return; }
+        } catch (Exception ignored) {}
+        update(c);
+    }
+
+    /** Redraws the placed widgets of these kinds (all kinds when none are given). Each kind skipped saves its work:
+     *  screen time scans the whole day's app events and the calendar queries the phone, so a tap redraws only what it changed. */
+    static void update(Context c, Class<?>... only) {
+        java.util.Set<Class<?>> on = new java.util.HashSet<>(Arrays.asList(only));
+        boolean all = on.isEmpty();
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         Map<String, String> d = WidgetData.load(c);
         JSONObject w = WidgetData.w(c);
-        for (int id : m.getAppWidgetIds(new ComponentName(c, FoodWidget.class))) {
+        if (all || on.contains(FoodWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, FoodWidget.class))) {
             m.updateAppWidget(id, food(c, d, w, id));
             String fs = foodSig(c, w, id), fk = "food_sig_" + id;   // reload the list only when it changed (keeps your scroll place)
             if (!fs.equals(WidgetData.prefs(c).getString(fk, ""))) {
@@ -51,7 +66,7 @@ final class Widgets {
                 m.notifyAppWidgetViewDataChanged(id, R.id.h_list);
             }
         }
-        for (int id : m.getAppWidgetIds(new ComponentName(c, MoneyWidget.class))) {
+        if (all || on.contains(MoneyWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, MoneyWidget.class))) {
             m.updateAppWidget(id, money(c, d, w, id));
             // Reload the cards only when what they show changed: a reload mid-swipe can jump or scatter the stack.
             String sig = moneySig(c, w, id), key = "acct_sig_" + id;
@@ -60,15 +75,15 @@ final class Widgets {
                 m.notifyAppWidgetViewDataChanged(id, R.id.acct_stack);
             }
         }
-        for (int id : m.getAppWidgetIds(new ComponentName(c, ScheduleWidget.class))) {
+        if (all || on.contains(ScheduleWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, ScheduleWidget.class))) {
             m.updateAppWidget(id, schedule(c, d, w, id));
         }
-        for (int id : m.getAppWidgetIds(new ComponentName(c, DeadlinesWidget.class))) {
+        if (all || on.contains(DeadlinesWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, DeadlinesWidget.class))) {
             m.updateAppWidget(id, school(c, d, id));
         }
-        for (int id : m.getAppWidgetIds(new ComponentName(c, WeatherWidget.class))) m.updateAppWidget(id, Extras.weather(c, id));
-        for (int id : m.getAppWidgetIds(new ComponentName(c, ScreenTimeWidget.class))) m.updateAppWidget(id, Extras.screen(c, id));
-        for (int id : m.getAppWidgetIds(new ComponentName(c, CalendarWidget.class))) {
+        if (all || on.contains(WeatherWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, WeatherWidget.class))) m.updateAppWidget(id, Extras.weather(c, id));
+        if (all || on.contains(ScreenTimeWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, ScreenTimeWidget.class))) m.updateAppWidget(id, Extras.screen(c, id));
+        if (all || on.contains(CalendarWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, CalendarWidget.class))) {
             m.updateAppWidget(id, Extras.calendar(c, id));
             String cs = Integer.toHexString((WidgetData.prefs(c).getString("cal_rows_" + id, "") + "|" + scale(c, id)).hashCode()), ck = "cal_sig_" + id;
             if (!cs.equals(WidgetData.prefs(c).getString(ck, ""))) {   // reload the list only when it changed (keeps your scroll place)
@@ -76,8 +91,8 @@ final class Widgets {
                 m.notifyAppWidgetViewDataChanged(id, R.id.cal_list);
             }
         }
-        for (int id : m.getAppWidgetIds(new ComponentName(c, StepsWidget.class))) m.updateAppWidget(id, Extras.steps(c, id));
-        for (int id : m.getAppWidgetIds(new ComponentName(c, InboxWidget.class))) {
+        if (all || on.contains(StepsWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, StepsWidget.class))) m.updateAppWidget(id, Extras.steps(c, id));
+        if (all || on.contains(InboxWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, InboxWidget.class))) {
             m.updateAppWidget(id, inbox(c, d, id));
             m.notifyAppWidgetViewDataChanged(id, R.id.inbox_list);
         }
@@ -95,7 +110,7 @@ final class Widgets {
     /** What the food list shows: today's foods, recent foods, entries still waiting, and the widget's size. */
     private static String foodSig(Context c, JSONObject w, int id) {
         JSONObject h = w.optJSONObject("h");
-        StringBuilder s = new StringBuilder(h == null ? "" : String.valueOf(h.optJSONArray("foods")) + h.optJSONArray("recent"));
+        StringBuilder s = new StringBuilder(h == null ? "" : String.valueOf(h.optJSONArray("foods")) + (h.has("common") ? h.optJSONArray("common") : h.optJSONArray("recent")));
         for (JSONObject e : Phone.pendingOf(c, "food")) s.append('|').append(e.optString("id"));
         for (JSONObject e : Phone.pendingOf(c, "photo")) s.append('|').append(e.optString("id"));
         s.append('|').append(scale(c, id));
@@ -130,26 +145,36 @@ final class Widgets {
         v.addView(R.id.h_bars, Pages.row(c, hbar("Carbs", cb, cT, "g", "c"), k));
         v.addView(R.id.h_bars, Pages.row(c, hbar("Fat", f, fT, "g", "f"), k));
         v.addView(R.id.h_bars, Pages.row(c, hbar("Water", water, waterG, "oz", "w"), k));
+        // Caffeine against the daily limit (400 mg), like the Food tab: green under 75%, orange near, red over.
+        Double caf = h != null ? opt(h, "caf") : num(d.get("caffeine_mg")), cafL = h != null && h.has("cafL") ? opt(h, "cafL") : Double.valueOf(400);
+        v.addView(R.id.h_bars, Pages.row(c, hbar("Caffeine", caf == null ? Double.valueOf(0) : caf, cafL, "mg", "caf"), k));
         String left = "";
         if (kcal != null && kcalT != null && kcalT > 0)
             left = kcal < kcalT ? fmt(kcalT - kcal) + " kcal and " + fmt(Math.max(0, (pT == null ? 0 : pT) - (p == null ? 0 : p))) + " g protein left" : "Calorie target reached";
-        Double caf = h != null ? opt(h, "caf") : num(d.get("caffeine_mg"));
-        v.setTextViewText(R.id.h_left, left + (caf == null ? "" : (left.isEmpty() ? "" : "  ·  ") + "☕ " + fmt(caf) + " mg caffeine"));
+        v.setTextViewText(R.id.h_left, left);
+        v.setViewVisibility(R.id.h_left, left.isEmpty() ? View.GONE : View.VISIBLE);
         ts(v, R.id.h_left, 11.5f, k);
         ts(v, R.id.h_food_h, 12, k);
-        // Today's food and, under it, recent foods, each with ＋ to add it again: a scrolling list (ListService kind "foods").
+        // Today's food and, under it, the foods logged most, each with its score and ＋ to add it again (ListService kind "foods").
         list(c, v, wid, R.id.h_list, R.id.h_empty, "foods");
-        boolean supps = "yes".equals(h != null ? h.optString("supps") : d.get("supplements"));
-        Boolean ps = Phone.pendingSupps(c);
-        if (ps != null) supps = ps;
+        // Water in parts of your bottle (the size set in the Tracker).
         int bottle = h != null ? h.optInt("bottle", 40) : 40;
-        v.setTextViewText(R.id.btn_w3, "+" + bottle + " oz");
-        v.setOnClickPendingIntent(R.id.btn_w1, act(c, "water", "oz", "8"));
-        v.setOnClickPendingIntent(R.id.btn_w2, act(c, "water", "oz", "16"));
+        if (bottle <= 0) bottle = 40;
+        v.setOnClickPendingIntent(R.id.btn_w1, act(c, "water", "oz", fmt1(bottle / 4.0)));
+        v.setOnClickPendingIntent(R.id.btn_w2, act(c, "water", "oz", fmt1(bottle / 2.0)));
         v.setOnClickPendingIntent(R.id.btn_w3, act(c, "water", "oz", String.valueOf(bottle)));
-        v.setTextViewText(R.id.btn_supps, supps ? "✓ Supps" : "Supps");
-        v.setTextColor(R.id.btn_supps, supps ? 0xFF55B981 : MUTED);
-        v.setOnClickPendingIntent(R.id.btn_supps, act(c, "supps", "on", supps ? "false" : "true"));
+        // Vitamins in the morning and creatine at night, checked apart (Tracker version 93+; older data has one "supps").
+        boolean both = "yes".equals(h != null ? h.optString("supps") : d.get("supplements"));
+        boolean vit = h != null && h.has("vit") ? h.optInt("vit") == 1 : both, cr = h != null && h.has("cr") ? h.optInt("cr") == 1 : both;
+        Boolean pv = Phone.pendingSupps(c, "vit"), pc = Phone.pendingSupps(c, "cr");
+        if (pv != null) vit = pv;
+        if (pc != null) cr = pc;
+        v.setTextViewText(R.id.btn_supps, vit ? "✓ Vitamins" : "Vitamins");
+        v.setTextColor(R.id.btn_supps, vit ? 0xFF55B981 : MUTED);
+        v.setOnClickPendingIntent(R.id.btn_supps, supp(c, "vit", !vit));
+        v.setTextViewText(R.id.btn_cr, cr ? "✓ Creatine" : "Creatine");
+        v.setTextColor(R.id.btn_cr, cr ? 0xFF55B981 : MUTED);
+        v.setOnClickPendingIntent(R.id.btn_cr, supp(c, "cr", !cr));
         v.setOnClickPendingIntent(R.id.btn_food, entry(c, "food", null, false));
         v.setOnClickPendingIntent(R.id.btn_cam, entry(c, "food", null, true));
         return v;
@@ -158,13 +183,24 @@ final class Widgets {
     /** A food bar row: ["bar", label, "1,820 / 3,330 kcal", pct, color] with the Food tab's color rules. */
     private static JSONArray hbar(String label, Double a, Double t, String unit, String kind) {
         double v = a == null ? 0 : a, pct = t != null && t > 0 ? v / t * 100 : 0;
-        String col = kind.equals("w") ? (pct >= 100 ? "g" : "w") : t == null || t <= 0 ? "b"
+        String col = kind.equals("caf") ? (pct > 100 ? "r" : pct > 75 ? "o" : "g") : kind.equals("w") ? (pct >= 100 ? "g" : "w") : t == null || t <= 0 ? "b"
                 : kind.equals("kcal") ? (pct > 105 ? "o" : pct >= 90 ? "g" : "b") : kind.equals("p") ? (pct >= 100 ? "g" : "b") : (pct > 115 ? "o" : pct >= 90 ? "g" : "b");
         return new JSONArray().put("bar").put(label).put((a == null ? "–" : fmt(v)) + (t != null && t > 0 ? " / " + fmt(t) : "") + " " + unit)
                 .put((int) Math.min(100, Math.round(pct))).put(col);
     }
 
-    /** One food: [name, kcal, "HH:MM", protein, carbs, fat, serving, source]. */
+    /** A food's score from the Tracker (−7…+7): its color, chip background and word, as on the Food tab. */
+    static int scoreColor(int s) { return s >= 4 ? 0xFF55B981 : s >= 1 ? 0xFF1BAF7A : s == 0 ? MUTED : s >= -2 ? 0xFFF0A040 : s >= -4 ? 0xFFF0835C : 0xFFF07070; }
+    static int scoreChip(int s) {
+        return s >= 7 ? R.drawable.chip_best : s >= 6 ? R.drawable.chip_top : s >= 4 ? R.drawable.chip_good : s >= 1 ? R.drawable.chip_teal : s == 0 ? R.drawable.chip_gray
+                : s >= -2 ? R.drawable.chip_orange : s >= -4 ? R.drawable.chip_redor : s >= -5 ? R.drawable.chip_bad : s >= -6 ? R.drawable.chip_terr : R.drawable.chip_worst;
+    }
+    static String scoreWord(int s) {
+        return s >= 7 ? "Best" : s >= 6 ? "Top" : s >= 4 ? "Great" : s >= 2 ? "Good" : s >= 1 ? "Slightly good" : s == 0 ? "Neutral"
+                : s >= -2 ? "Slightly harmful" : s >= -4 ? "Harmful" : s >= -5 ? "Very harmful" : s >= -6 ? "Terrible" : "Worst";
+    }
+
+    /** One food: [name, kcal, "HH:MM", protein, carbs, fat, serving, source, score] (the score is item 10 in rows the list builds). */
     static RemoteViews foodCard(Context c, JSONArray x, float k) {
         RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.item_food_card);
         String at = x.optString(2), t = "";
@@ -175,7 +211,23 @@ final class Widgets {
         int kc = x.optInt(1, -1);
         r.setTextViewText(R.id.fc_kcal, kc >= 0 ? fmt(kc) : "");
         String src = x.optString(7), badge = src.equals("photo") ? "📷 " : src.equals("receipt") ? "🧾 " : src.equals("label") ? "🏷 " : src.equals("email") ? "✉ " : "";
-        r.setTextViewText(R.id.fc_serving, badge + x.optString(6));
+        Object s8 = x.opt(8), so = s8 instanceof Number ? s8 : x.opt(9);
+        SpannableStringBuilder sv = new SpannableStringBuilder();
+        if (so instanceof Number) {
+            int sc = ((Number) so).intValue();
+            r.setTextViewText(R.id.fc_score, (sc >= 7 ? "★ " : sc <= -7 ? "✖ " : "") + (sc > 0 ? "+" : sc < 0 ? "−" : "") + Math.abs(sc));
+            r.setTextColor(R.id.fc_score, scoreColor(sc));
+            r.setInt(R.id.fc_score, "setBackgroundResource", scoreChip(sc));
+            r.setViewVisibility(R.id.fc_score, View.VISIBLE);
+            r.setTextViewTextSize(R.id.fc_score, android.util.TypedValue.COMPLEX_UNIT_SP, 10.5f * k);
+            sv.append(scoreWord(sc));
+            sv.setSpan(new ForegroundColorSpan(scoreColor(sc)), 0, sv.length(), 0);
+            sv.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, sv.length(), 0);
+        } else r.setViewVisibility(R.id.fc_score, View.GONE);
+        String serving = badge + x.optString(6);
+        if (sv.length() > 0 && !serving.trim().isEmpty()) sv.append("  ·  ");
+        sv.append(serving);
+        r.setTextViewText(R.id.fc_serving, sv);
         SpannableStringBuilder m = new SpannableStringBuilder();
         if (x.optInt(3, -1) >= 0) macros(m, x.optInt(3), x.optInt(4), x.optInt(5));
         r.setTextViewText(R.id.fc_macros, m);
@@ -518,6 +570,16 @@ final class Widgets {
     }
 
     /** A button that sends one entry (water, supplements). */
+    /** Vitamins or creatine on/off: {op:"supps", which, on}. */
+    private static PendingIntent supp(Context c, String which, boolean on) {
+        Intent i = new Intent(c, ActionReceiver.class).setAction(ActionReceiver.ACT + ".supps." + which + "." + on)
+                .putExtra("op", "supps").putExtra("which", which).putExtra("on", String.valueOf(on));
+        return PendingIntent.getBroadcast(c, ("supps" + which + on).hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /** 10 → "10", 7.5 → "7.5". */
+    private static String fmt1(double v) { return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(Math.round(v * 10) / 10.0); }
+
     private static PendingIntent act(Context c, String op, String key, String val) {
         Intent i = new Intent(c, ActionReceiver.class).setAction(ActionReceiver.ACT + "." + op + "." + val)
                 .putExtra("op", op).putExtra(key, val);

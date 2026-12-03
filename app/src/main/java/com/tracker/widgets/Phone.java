@@ -181,10 +181,13 @@ final class Phone {
         return oz;
     }
 
-    /** The last supplements tap not applied yet: TRUE/FALSE, or null. */
-    static Boolean pendingSupps(Context c) {
+    /** The last vitamins ("vit") or creatine ("cr") tap not applied yet: TRUE/FALSE, or null. An entry without "which" is both. */
+    static Boolean pendingSupps(Context c, String which) {
         Boolean b = null;
-        for (JSONObject e : pending(c)) if ("supps".equals(e.optString("op"))) b = e.optBoolean("on", true);
+        for (JSONObject e : pending(c)) if ("supps".equals(e.optString("op"))) {
+            String w = e.optString("which", "");
+            if (w.isEmpty() || w.equals(which)) b = e.optBoolean("on", true);
+        }
         return b;
     }
 
