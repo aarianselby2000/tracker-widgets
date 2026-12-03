@@ -78,6 +78,9 @@ final class Widgets {
         if (all || on.contains(ScheduleWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, ScheduleWidget.class))) {
             m.updateAppWidget(id, schedule(c, d, w, id));
         }
+        if (all || on.contains(SleepStudyWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, SleepStudyWidget.class))) {
+            m.updateAppWidget(id, sleepStudy(c, d, w, id));
+        }
         if (all || on.contains(DeadlinesWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, DeadlinesWidget.class))) {
             m.updateAppWidget(id, school(c, d, id));
             String ds = Integer.toHexString((String.valueOf(WidgetData.w(c).optJSONArray("a")) + "|" + scale(c, id)).hashCode()), dk = "due_sig_" + id;
@@ -468,62 +471,134 @@ final class Widgets {
         Pages.click(c, v, R.id.day_next, "op", "day", "wid", ws, "to", String.valueOf((off + 1) % count));
         Pages.click(c, v, R.id.day_title, "op", "day", "wid", ws, "to", "0");
         int nowMin = LocalTime.now().getHour() * 60 + LocalTime.now().getMinute();
-        v.setViewVisibility(R.id.cards, off == 0 ? View.VISIBLE : View.GONE);
-        if (off == 0 && s != null) {
-            JSONArray study = s.optJSONArray("study");
-            boolean studying = study != null && study.optInt(1) == 1;
-            nowNext(v, s.optJSONArray("me"), nowMin, R.id.now_me, R.id.next_me, "Miranda", studying ? s.optJSONArray("nowMe") : null);
-            nowNext(v, s.optJSONArray("mi"), nowMin, R.id.now_mi, R.id.next_mi, "Aarian", null);
-        }
+        // Just the two days side by side, all 24 hours (the now cards and the sleep/study bar moved out, 4.2).
         int[] sz = sizeDp(c, wid);
-        float h = Math.max(150, sz[1] - (26 + 28 + 18 + 84 + 16) * k - (off == 0 ? 70 * k : 0) - 34);
-        int end = day != null ? Grid.build(c, v, day.optJSONArray("me"), day.optJSONArray("mi"), off == 0 ? nowMin : -1, Math.max(150, sz[0] - 26), h, k) : 24 * 60;
-        // What's after the last hour that fits, in one line.
-        StringBuilder later = new StringBuilder();
-        for (String who : new String[]{"me", "mi"}) {
-            JSONArray evs = day != null ? day.optJSONArray(who) : null;
-            for (int i = 0; evs != null && i < evs.length(); i++) {
-                JSONArray e = evs.optJSONArray(i);
-                if (e == null || e.optInt(0) < end || "sleep".equals(e.optString(3))) continue;
-                String item = e.optString(2) + " " + clock(e.optInt(0));
-                if (later.indexOf(item) < 0) later.append(later.length() > 0 ? " · " : "").append(item);
-            }
-        }
-        v.setTextViewText(R.id.grid_more, "Later: " + later);
-        v.setViewVisibility(R.id.grid_more, later.length() > 0 ? View.VISIBLE : View.GONE);
-        sleepStudy(c, v, s, k);
+        float h = Math.max(150, sz[1] - (26 + 28 + 18 + 12) * k - 30);
+        if (day != null) Grid.build(c, v, day.optJSONArray("me"), day.optJSONArray("mi"), off == 0 ? nowMin : -1, Math.max(150, sz[0] - 26), h, k);
         return v;
     }
 
-    /** Sleep and study under the grid: where things stand, and Going to bed / Woke up and Start / Stop studying. */
-    private static void sleepStudy(Context c, RemoteViews v, JSONObject s, float k) {
-        JSONObject sl = s != null ? s.optJSONObject("sl") : null, st = s != null ? s.optJSONObject("st") : null;
-        List<JSONObject> ps = Phone.pendingOf(c, "sleep"), pt = Phone.pendingOf(c, "study");
+    // ---------- Sleep & Study ----------
+
+    static final int SLEEP = 0xFFA78BF0, STUDY = 0xFF3EC2AC;
+
+    /** Sleep (last night, 7 nights against 8 hours, Going to bed / Woke up) over study (today, this week by class,
+     *  7 days, Start / Done studying). Made to stack with Schedule as a second page (4.2). */
+    static RemoteViews sleepStudy(Context c, Map<String, String> d, JSONObject w, int wid) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_sleepstudy);
+        common(c, v, d, "#schedule", SleepStudyWidget.class);
+        float k = scale(c, wid);
+        title(v, k);
+        JSONObject s = w.optJSONObject("s"), sl = s != null ? s.optJSONObject("sl") : null, st = s != null ? s.optJSONObject("st") : null;
+        int[] sz = sizeDp(c, wid);
+        JSONArray cls = st != null ? st.optJSONArray("cls") : null;
+        int nCls = cls == null ? 0 : Math.min(3, cls.length());
+        // Room left for the two bar charts once the text and buttons are placed (kept a little short so nothing clips).
+        float bars = Math.max(30, (sz[1] - (26 + 22 + 2 * (24 + 18 + 44 + 16 + 14) + nCls * 18 + 18) * k) * 0.85f);
+        float slArea = bars * 0.55f - 22, stArea = bars * 0.45f - 22;
+
+        // Sleep
+        List<JSONObject> ps = Phone.pendingOf(c, "sleep");
         boolean inBed = !ps.isEmpty() ? "bed".equals(ps.get(ps.size() - 1).optString("do")) : sl != null && !sl.optString("open").isEmpty();
         JSONArray last = sl != null ? sl.optJSONArray("last") : null;
         if (inBed) {
             String since = !ps.isEmpty() ? hmLabel(ps.get(ps.size() - 1).optString("hm")) + " ⏳" : sl.optString("open");
             v.setTextViewText(R.id.sl_text, "😴 In bed since " + since);
-            v.setTextViewText(R.id.sl_text_sub, "Tap Woke up when you get up");
+            v.setTextViewText(R.id.sl_sub, "Tap Woke up when you get up");
         } else {
             v.setTextViewText(R.id.sl_text, last != null ? "😴 " + hm(last.optInt(0)) + " last night" : "😴 No sleep logged yet");
-            v.setTextViewText(R.id.sl_text_sub, last != null ? last.optString(1) + " – " + last.optString(2) + (sl.isNull("avg") ? "" : " · avg " + hm(sl.optInt("avg"))) : "");
+            v.setTextViewText(R.id.sl_sub, last != null ? "Asleep " + last.optString(1) + " · up " + last.optString(2) : "Log a night with Going to bed");
         }
+        v.setTextViewText(R.id.sl_side, sl != null && !sl.isNull("avg") ? "avg " + hm(sl.optInt("avg")) : "");
         v.setTextViewText(R.id.btn_sleep, inBed ? "☀  Woke up" : "🌙  Going to bed");
         v.setOnClickPendingIntent(R.id.btn_sleep, act(c, "sleep", "do", inBed ? "wake" : "bed"));
+        v.removeAllViews(R.id.sl_bars);
+        JSONArray wk = sl != null ? sl.optJSONArray("wk") : null;
+        if (android.os.Build.VERSION.SDK_INT >= 31 && wk != null && wk.length() > 0) {
+            for (int i = 0; i < wk.length(); i++) {
+                JSONArray n = wk.optJSONArray(i);
+                int m = n == null ? 0 : n.optInt(1);
+                int col = m >= 420 ? SLEEP : m >= 360 ? 0xFFE8A23E : 0xFFE77E66;   // 7 h+, 6–7 h, under 6 h
+                v.addView(R.id.sl_bars, ssCol(c, m, 600, 480, slArea, col, i == wk.length() - 1, n == null ? "" : n.optString(0),
+                        m > 0 ? String.format(Locale.US, "%.1f", m / 60.0) : "", k));
+            }
+        } else v.setViewVisibility(R.id.sl_bars, View.GONE);
+
+        // Study
+        List<JSONObject> pt = Phone.pendingOf(c, "study");
         boolean studying = !pt.isEmpty() ? "start".equals(pt.get(pt.size() - 1).optString("do")) : st != null && !st.optString("open").isEmpty();
         if (studying) {
+            String what = st != null ? st.optString("what") : "";
             String since = !pt.isEmpty() ? hmLabel(pt.get(pt.size() - 1).optString("hm")) + " ⏳" : st.optString("open");
-            v.setTextViewText(R.id.st_text, "📚 Studying since " + since);
-        } else v.setTextViewText(R.id.st_text, "📚 " + hm(st != null ? st.optInt("today") : 0) + " today");
-        v.setTextViewText(R.id.st_text_sub, hm(st != null ? st.optInt("week") : 0) + " this week");
-        v.setTextViewText(R.id.btn_study, studying ? "■  Stop studying" : "▶  Start studying");
+            v.setTextViewText(R.id.st_text, "📚 Studying" + (what.isEmpty() ? "" : " " + what));
+            v.setTextViewText(R.id.st_sub, "since " + since);
+            v.setViewVisibility(R.id.st_sub, View.VISIBLE);
+        } else {
+            v.setTextViewText(R.id.st_text, "📚 " + hm(st != null ? st.optInt("today") : 0) + " today");
+            v.setViewVisibility(R.id.st_sub, View.GONE);
+        }
+        v.setTextViewText(R.id.st_side, hm(st != null ? st.optInt("week") : 0) + " this week");
+        v.setTextViewText(R.id.btn_study, studying ? "■  Done studying" : "▶  Start studying");
         if (studying) v.setOnClickPendingIntent(R.id.btn_study, entry(c, "study", null, false));
         else v.setOnClickPendingIntent(R.id.btn_study, entry(c, "studystart", null, false));   // pick the class and assignment first
-        for (int id : new int[]{R.id.sl_text, R.id.st_text}) ts(v, id, 12, k);
-        for (int id : new int[]{R.id.sl_text_sub, R.id.st_text_sub}) ts(v, id, 10.5f, k);
-        for (int id : new int[]{R.id.btn_sleep, R.id.btn_study}) ts(v, id, 13, k);
+        v.removeAllViews(R.id.st_cls);
+        int top = nCls > 0 ? Math.max(1, cls.optJSONArray(0).optInt(1)) : 1;
+        for (int i = 0; i < nCls; i++) {
+            JSONArray x = cls.optJSONArray(i);
+            if (x == null) continue;
+            RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.row_cls);
+            r.setTextViewText(R.id.rc_name, x.optString(0));
+            r.setProgressBar(R.id.rc_bar, 100, Math.max(3, Math.round(x.optInt(1) * 100f / top)), false);
+            r.setTextViewText(R.id.rc_val, hm(x.optInt(1)));
+            r.setTextViewTextSize(R.id.rc_name, android.util.TypedValue.COMPLEX_UNIT_SP, 11.5f * k);
+            r.setTextViewTextSize(R.id.rc_val, android.util.TypedValue.COMPLEX_UNIT_SP, 11 * k);
+            v.addView(R.id.st_cls, r);
+        }
+        v.removeAllViews(R.id.st_bars);
+        JSONArray days = st != null ? st.optJSONArray("days") : null;
+        if (android.os.Build.VERSION.SDK_INT >= 31 && days != null && days.length() > 0) {
+            int max = 60;
+            for (int i = 0; i < days.length(); i++) { JSONArray x = days.optJSONArray(i); if (x != null) max = Math.max(max, x.optInt(1)); }
+            for (int i = 0; i < days.length(); i++) {
+                JSONArray x = days.optJSONArray(i);
+                int m = x == null ? 0 : x.optInt(1);
+                v.addView(R.id.st_bars, ssCol(c, m, max, -1, stArea, STUDY, i == days.length() - 1, x == null ? "" : x.optString(0),
+                        m <= 0 ? "" : m < 60 ? m + "m" : String.format(Locale.US, "%.1fh", m / 60.0), k));
+            }
+        } else v.setViewVisibility(R.id.st_bars, View.GONE);
+
+        for (int id : new int[]{R.id.sl_text, R.id.st_text}) ts(v, id, 15, k);
+        for (int id : new int[]{R.id.sl_side, R.id.sl_sub, R.id.st_side, R.id.st_sub}) ts(v, id, 11.5f, k);
+        for (int id : new int[]{R.id.btn_sleep, R.id.btn_study}) ts(v, id, 14, k);
+        return v;
     }
+
+    /** One day's bar for Sleep & Study: height against max (a line at target when there is one), the newest brighter. */
+    @androidx.annotation.RequiresApi(31)
+    private static RemoteViews ssCol(Context c, int val, int max, int target, float area, int color, boolean newest, String date, String label, float k) {
+        RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.item_ss_col);
+        area = Math.max(12, area);
+        float bh = val > 0 ? Math.max(3, Math.min(1f, val / (float) max) * area) : 0;
+        r.setViewLayoutHeight(R.id.ss_bar, bh, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        r.setInt(R.id.ss_bar, "setColorFilter", color);
+        r.setInt(R.id.ss_bar, "setImageAlpha", newest ? 255 : 165);
+        if (bh == 0) r.setViewVisibility(R.id.ss_bar, View.GONE);
+        if (target > 0) {
+            r.setViewVisibility(R.id.ss_target, View.VISIBLE);
+            r.setViewLayoutMargin(R.id.ss_target, RemoteViews.MARGIN_BOTTOM, Math.min(1f, target / (float) max) * area, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        }
+        r.setTextViewText(R.id.ss_val, label);
+        r.setTextViewTextSize(R.id.ss_val, android.util.TypedValue.COMPLEX_UNIT_SP, 9 * Math.min(k, 1.2f));
+        r.setViewLayoutMargin(R.id.ss_val, RemoteViews.MARGIN_BOTTOM, bh + 1, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        String day = "";
+        try { day = LocalDate.parse(date).getDayOfWeek().getDisplayName(java.time.format.TextStyle.NARROW, Locale.US); } catch (Exception ignored) {}
+        r.setTextViewText(R.id.ss_day, day);
+        r.setTextColor(R.id.ss_day, newest ? INK_C : MUTED_C);
+        r.setTextViewTextSize(R.id.ss_day, android.util.TypedValue.COMPLEX_UNIT_SP, 10 * Math.min(k, 1.2f));
+        return r;
+    }
+
+    static final int INK_C = 0xFFE9EDF2, MUTED_C = 0xFF9AA4B1;
 
     private static String hmLabel(String hm) {
         try { String[] q = hm.split(":"); return clock(Integer.parseInt(q[0]) * 60 + Integer.parseInt(q[1])); } catch (Exception e) { return hm; }

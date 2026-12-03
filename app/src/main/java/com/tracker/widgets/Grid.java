@@ -33,21 +33,16 @@ final class Grid {
     static int build(Context c, RemoteViews v, JSONArray me, JSONArray mi, int now, float wDp, float hDp, float k) {
         v.removeAllViews(R.id.grid);
         List<Ev> a = parse(me), m = parse(mi);
-        // As many hours as fit at about 30 dp each (so blocks aren't squished): today from an hour before now,
-        // another day from its first event (or 7 AM); a window that would run past midnight starts earlier instead.
-        int first = 7 * 60;
-        for (List<Ev> l : java.util.Arrays.asList(a, m)) for (Ev e : l) if (!"sleep".equals(e.cat)) first = Math.min(first, e.s / 60 * 60);
-        int hours = Math.max(6, Math.min(24, (int) ((hDp - 10) / (30 * k))));
-        int base = now >= 0 ? Math.max(0, (now - 60) / 60 * 60) : first;
-        int start = Math.max(0, Math.min(base, 24 * 60 - hours * 60)), end = Math.min(24 * 60, start + hours * 60);
+        // The whole day, midnight to midnight (my choice, 2026-12-03), squeezed to fit the widget's height.
+        int start = 0, end = 24 * 60;
         if (Build.VERSION.SDK_INT < 31) { lists(c, v, a, m, now, k); return 24 * 60; }
         String pkg = c.getPackageName();
         float gutter = 28, top = 6, bottom = hDp - 4, perMin = (bottom - top) / (end - start);
         float colGap = 5, colW = (wDp - gutter - colGap) / 2f;
-        int step = perMin * 60 < 15 ? 120 : 60;
-        for (int t = start; t <= end; t += 60) {
+        int step = perMin * 60 < 24 ? 180 : perMin * 60 < 34 ? 120 : 60;   // label every 3 hours at the usual size
+        for (int t = start; t <= end; t += step) {
             RemoteViews hr = new RemoteViews(pkg, R.layout.item_hour);
-            boolean label = (t - start) % step == 0 && t < end && (now < 0 || Math.abs(t - now) > 12);
+            boolean label = t < end && (now < 0 || Math.abs(t - now) > 20);
             hr.setTextViewText(R.id.hour_t, label ? hour(t) : "");
             hr.setTextViewTextSize(R.id.hour_t, TypedValue.COMPLEX_UNIT_SP, 9 * Math.min(k, 1.2f));
             hr.setViewLayoutMargin(R.id.hour, RemoteViews.MARGIN_TOP, top + (t - start) * perMin - 6, TypedValue.COMPLEX_UNIT_DIP);

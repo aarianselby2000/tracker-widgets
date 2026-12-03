@@ -115,7 +115,7 @@ public class ActionReceiver extends BroadcastReceiver {
             // Redraw only the widget the entry shows up in (a full redraw also rescans screen time and the calendar).
             switch (op) {
                 case "water": case "supps": case "food": Widgets.update(c, FoodWidget.class); break;
-                case "sleep": case "study": Widgets.update(c, ScheduleWidget.class); break;
+                case "sleep": case "study": Widgets.update(c, ScheduleWidget.class, SleepStudyWidget.class); break;
                 case "prog": Widgets.update(c, DeadlinesWidget.class); break;
                 case "sug": Widgets.update(c, InboxWidget.class, MoneyWidget.class, FoodWidget.class); break;
                 default: Widgets.update(c);
