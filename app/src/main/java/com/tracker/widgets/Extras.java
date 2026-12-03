@@ -101,9 +101,9 @@ final class Extras {
         try {
             String url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
                     + "&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,relative_humidity_2m"
-                    + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
-                    + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-                    + "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=7&forecast_hours=12";
+                    + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day,apparent_temperature"
+                    + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
+                    + "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=7&forecast_hours=24";
             String body = WidgetData.download(url);
             new JSONObject(body);
             p.edit().putString("wx", body).putString("wx_place", place).putLong("wx_at", System.currentTimeMillis()).apply();
@@ -147,6 +147,12 @@ final class Extras {
             v.setTextViewText(R.id.w_hilo, "H " + Math.round(d.getJSONArray("temperature_2m_max").optDouble(0)) + "°  L " + Math.round(d.getJSONArray("temperature_2m_min").optDouble(0)) + "°"
                     + (d.getJSONArray("precipitation_probability_max").optInt(0) > 0 ? "  ·  💧 " + d.getJSONArray("precipitation_probability_max").optInt(0) + "%" : ""));
             v.setTextViewText(R.id.w_place, "📍 " + p.getString("wx_place", "Newark, DE"));
+            // Sunrise and sunset today (4.6).
+            JSONArray sr = d.optJSONArray("sunrise"), ss = d.optJSONArray("sunset");
+            String sun = "";
+            try { sun = "🌅 " + hhmm(sr.optString(0)) + "  🌇 " + hhmm(ss.optString(0)); } catch (Exception ignored) {}
+            v.setTextViewText(R.id.w_sun, sun);
+            wxTips(v, h, cur);
             Widgets.ts(v, R.id.w_temp, 48, k);
             Widgets.ts(v, R.id.w_cond, 15, k);
             // the next hours
@@ -163,33 +169,92 @@ final class Extras {
                 cell.setTextViewText(R.id.wh_p, hp.optInt(i) > 0 ? hp.optInt(i) + "%" : "");
                 v.addView(R.id.w_hours, cell);
             }
-            // the next days, as many as fit
+            // The next days, as many as fit: each day's low–high as a bar on one shared scale, so the days line up (4.6).
             v.removeAllViews(R.id.w_days);
             JSONArray dt = d.getJSONArray("time"), dc = d.getJSONArray("weather_code"), dmax = d.getJSONArray("temperature_2m_max"), dmin = d.getJSONArray("temperature_2m_min"), dp = d.getJSONArray("precipitation_probability_max");
-            int fit = (int) Math.max(2, (sz[1] - (26 + 70 + 20 + 30 + 80 + 30) * k - 26) / (30 * k));
-            for (int i = 1; i < Math.min(dt.length(), fit + 1); i++) {
-                RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.item_wx_day);
+            int fit = (int) Math.max(2, (sz[1] - (26 + 70 + 20 + 30 + 80 + 30 + 52) * k - 26) / (24 * k));
+            int last = Math.min(dt.length(), fit + 1);
+            double lo = 999, hi = -999;
+            for (int i = 1; i < last; i++) { lo = Math.min(lo, dmin.optDouble(i)); hi = Math.max(hi, dmax.optDouble(i)); }
+            float trackW = sz[0] - 26 - (40 + 26 + 36 + 32 + 6 + 34);
+            for (int i = 1; i < last; i++) {
+                RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.item_wx_day2);
                 LocalDate day = LocalDate.parse(dt.optString(i));
                 String[] w = wmo(dc.optInt(i), true);
                 row.setTextViewText(R.id.wd_n, i == 1 ? "Tmrw" : day.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.US));
                 row.setTextViewText(R.id.wd_i, w[0]);
-                row.setTextViewText(R.id.wd_p, dp.optInt(i) > 0 ? "💧" + dp.optInt(i) + "%" : "");
-                row.setTextViewText(R.id.wd_c, w[1]);
-                android.text.SpannableStringBuilder r = new android.text.SpannableStringBuilder();
-                r.append(Math.round(dmin.optDouble(i)) + "°  ");
-                r.setSpan(new android.text.style.ForegroundColorSpan(Widgets.MUTED), 0, r.length(), 0);
-                int s0 = r.length();
-                r.append(Math.round(dmax.optDouble(i)) + "°");
-                r.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), s0, r.length(), 0);
-                row.setTextViewText(R.id.wd_r, r);
-                row.setTextViewTextSize(R.id.wd_n, TypedValue.COMPLEX_UNIT_SP, 12.5f * k);
-                row.setTextViewTextSize(R.id.wd_r, TypedValue.COMPLEX_UNIT_SP, 14 * k);
+                row.setTextViewText(R.id.wd_p, dp.optInt(i) >= 20 ? "💧" + dp.optInt(i) + "%" : "");
+                long mn = Math.round(dmin.optDouble(i)), mx = Math.round(dmax.optDouble(i));
+                row.setTextViewText(R.id.wd_lo, mn + "°");
+                row.setTextViewText(R.id.wd_hi, mx + "°");
+                if (Build.VERSION.SDK_INT >= 31 && hi > lo) {
+                    float x0 = (float) ((dmin.optDouble(i) - lo) / (hi - lo)) * trackW, x1 = (float) ((dmax.optDouble(i) - lo) / (hi - lo)) * trackW;
+                    row.setViewLayoutWidth(R.id.wd_bar, Math.max(6, x1 - x0), TypedValue.COMPLEX_UNIT_DIP);
+                    row.setViewLayoutMargin(R.id.wd_bar, RemoteViews.MARGIN_LEFT, Math.min(x0, trackW - 6), TypedValue.COMPLEX_UNIT_DIP);
+                }
+                for (int id : new int[]{R.id.wd_n, R.id.wd_lo, R.id.wd_hi}) row.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, 12.5f * k);
                 v.addView(R.id.w_days, row);
             }
         } catch (Exception e) {
             note(v, R.id.w_note, "Couldn't read the forecast. Tap ↻.");
         }
         return v;
+    }
+
+    /** "2026-12-03T07:08" → "7:08 AM". */
+    private static String hhmm(String iso) {
+        LocalDateTime t = LocalDateTime.parse(iso);
+        return Widgets.clock(t.getHour() * 60 + t.getMinute());
+    }
+
+    private static boolean wet(int code) { return code >= 51 && code <= 67 || code >= 80 && code <= 82 || code >= 95; }
+    private static boolean snowy(int code) { return code >= 71 && code <= 77 || code == 85 || code == 86; }
+
+    /** The rain alert (only when rain or snow is likely later today, or falling now) and what to wear for the next 12 hours (4.6). */
+    private static void wxTips(RemoteViews v, JSONObject h, JSONObject cur) {
+        String rain = "", wear = "";
+        try {
+            JSONArray ht = h.getJSONArray("time"), hc = h.getJSONArray("weather_code"), hp = h.getJSONArray("precipitation_probability");
+            JSONArray ha = h.optJSONArray("apparent_temperature");
+            LocalDate today = LocalDate.now();
+            int n = ht.length();
+            boolean nowWet = wet(cur.optInt("weather_code")) || snowy(cur.optInt("weather_code"));
+            String what = snowy(cur.optInt("weather_code")) ? "Snow" : "Rain";
+            if (nowWet) {
+                int stop = -1;
+                for (int i = 1; i < n && LocalDateTime.parse(ht.optString(i)).toLocalDate().equals(today); i++) if (hp.optInt(i) < 30) { stop = i; break; }
+                rain = (what.equals("Snow") ? "❄ " : "🌧 ") + what + " now" + (stop > 0 ? ", easing by ~" + hourLabel(ht.optString(stop)) : "");
+            } else {
+                for (int i = 1; i < n && LocalDateTime.parse(ht.optString(i)).toLocalDate().equals(today); i++) {
+                    if (hp.optInt(i) >= 50) {
+                        boolean sn = snowy(hc.optInt(i));
+                        rain = (sn ? "❄ Snow" : "🌧 Rain") + " likely from ~" + hourLabel(ht.optString(i)) + " (" + hp.optInt(i) + "%)";
+                        break;
+                    }
+                }
+            }
+            // What to wear: by the coldest it will feel in the next 12 hours, plus an umbrella if rain is likely.
+            double feel = cur.optDouble("apparent_temperature"), min = feel;
+            int minAt = 0, wetMax = 0;
+            for (int i = 0; i < Math.min(12, n); i++) {
+                double f = ha != null ? ha.optDouble(i, feel) : feel;
+                if (f < min) { min = f; minAt = i; }
+                wetMax = Math.max(wetMax, hp.optInt(i));
+            }
+            String base = min < 25 ? "🧥 Heavy coat, hat and gloves" : min < 40 ? "🧥 Warm jacket" : min < 55 ? "🧥 Light jacket or hoodie" : min < 70 ? "👕 Long sleeves" : "👕 T-shirt weather";
+            wear = base + (wetMax >= 50 ? " + umbrella" : "")
+                    + (minAt >= 2 && feel - min >= 3 ? " — feels " + Math.round(min) + "° by " + hourLabel(ht.optString(minAt)) : " — feels " + Math.round(feel) + "°");
+        } catch (Exception ignored) {}
+        v.setTextViewText(R.id.w_rain, rain);
+        v.setViewVisibility(R.id.w_rain, rain.isEmpty() ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.w_wear, wear);
+        v.setViewVisibility(R.id.w_wear, wear.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    /** "2026-12-03T18:00" → "6 PM". */
+    private static String hourLabel(String iso) {
+        int hr = LocalDateTime.parse(iso).getHour();
+        return (hr % 12 == 0 ? 12 : hr % 12) + (hr < 12 ? " AM" : " PM");
     }
 
     // ================= Screen time (Android's usage access; nothing leaves the phone) =================

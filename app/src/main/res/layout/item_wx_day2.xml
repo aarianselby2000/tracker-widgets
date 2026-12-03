@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="4dp" android:paddingBottom="4dp">
+  <TextView android:id="@+id/wd_n" android:layout_width="40dp" android:layout_height="wrap_content" android:textColor="@color/ink" android:textSize="12.5sp" android:textStyle="bold" android:maxLines="1" />
+  <TextView android:id="@+id/wd_i" android:layout_width="26dp" android:layout_height="wrap_content" android:gravity="center" android:textSize="15sp" />
+  <TextView android:id="@+id/wd_p" android:layout_width="36dp" android:layout_height="wrap_content" android:gravity="center" android:textColor="@color/weather" android:textSize="10.5sp" android:maxLines="1" />
+  <TextView android:id="@+id/wd_lo" android:layout_width="32dp" android:layout_height="wrap_content" android:gravity="end" android:layout_marginEnd="6dp" android:textColor="@color/muted" android:textSize="12.5sp" android:maxLines="1" />
+  <FrameLayout android:id="@+id/wd_track" android:layout_width="0dp" android:layout_height="6dp" android:layout_weight="1">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/wx_track" android:scaleType="fitXY" />
+    <ImageView android:id="@+id/wd_bar" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/wx_bar" android:scaleType="fitXY" />
+  </FrameLayout>
+  <TextView android:id="@+id/wd_hi" android:layout_width="34dp" android:layout_height="wrap_content" android:gravity="end" android:textColor="@color/ink" android:textSize="12.5sp" android:textStyle="bold" android:maxLines="1" />
+</LinearLayout>
