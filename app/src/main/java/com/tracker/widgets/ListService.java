@@ -144,6 +144,12 @@ public class ListService extends RemoteViewsService {
                     JSONArray a = new JSONArray(WidgetData.prefs(c).getString("cal_rows_" + wid, "[]"));
                     for (int i = 0; i < a.length(); i++) if (a.optJSONArray(i) != null) rows.add(a.optJSONArray(i));
                 } catch (Exception ignored) {}
+            } else if (kind.equals("apps")) {
+                // The Screen time widget's apps, as Extras.screen listed them: [package, ms].
+                try {
+                    JSONArray a = new JSONArray(WidgetData.prefs(c).getString("sc_rows_" + wid, "[]"));
+                    for (int i = 0; i < a.length(); i++) if (a.optJSONArray(i) != null) rows.add(a.optJSONArray(i));
+                } catch (Exception ignored) {}
             } else if (kind.equals("steps")) {
                 // The Steps widget's past days, newest first (today is at the top of the widget, so it's left out).
                 try {
@@ -205,6 +211,7 @@ public class ListService extends RemoteViewsService {
             if (kind.equals("acct")) return account(r.optJSONObject(0), pos);
             if (kind.equals("foods")) return foodRow(r);
             if (kind.equals("steps")) return stepDay(r);
+            if (kind.equals("apps")) return Extras.appRow(c, r.optString(0), r.optLong(1), rows.isEmpty() ? 1 : rows.get(0).optLong(1), k);
             if (kind.equals("cal")) return calRow(r);
             if (kind.equals("health")) return healthPage(r.optString(0));
             if (kind.equals("days")) return dayPage(r.optJSONObject(0), pos, rows.size());

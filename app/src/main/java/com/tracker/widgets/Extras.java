@@ -295,6 +295,9 @@ final class Extras {
         return fg;
     }
 
+    /** Daily screen time limit in minutes, set in the app (4 hours to start). */
+    static int screenLimit(Context c) { return Math.max(15, WidgetData.prefs(c).getInt("screen_limit", 240)); }
+
     static RemoteViews screen(Context c, int wid) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_screen);
         float k = Widgets.scale(c, wid);
@@ -305,46 +308,92 @@ final class Extras {
             return v;
         }
         note(v, R.id.sc_note, "");
+        android.content.SharedPreferences p = WidgetData.prefs(c);
         ZoneId z = ZoneId.systemDefault();
-        long now = System.currentTimeMillis(), midnight = LocalDate.now().atStartOfDay(z).toInstant().toEpochMilli();
-        Map<String, Long> today = usage(c, midnight, now);
+        LocalDate today = LocalDate.now();
+        long now = System.currentTimeMillis(), midnight = today.atStartOfDay(z).toInstant().toEpochMilli();
+        Map<String, Long> todayUse = usage(c, midnight, now);
         long total = 0;
-        for (long t : today.values()) total += t;
-        // Yesterday up to the same time, for a fair comparison.
-        long yStart = midnight - 86400000L;
-        long yTotal = 0;
-        for (long t : usage(c, yStart, now - 86400000L).values()) yTotal += t;
+        for (long t : todayUse.values()) total += t;
+        // Today against the limit: purple, orange past 75%, red past the limit.
+        int lim = screenLimit(c);
+        long limMs = lim * 60_000L;
+        double frac = total / (double) limMs;
         v.setTextViewText(R.id.sc_total, dur(total));
+        v.setTextViewText(R.id.sc_of, "of " + limLabel(lim) + " limit");
+        int[] bars = {R.id.sc_bar_g, R.id.sc_bar_o, R.id.sc_bar_r};
+        int show = frac > 1 ? 2 : frac > 0.75 ? 1 : 0;
+        for (int i = 0; i < 3; i++) v.setViewVisibility(bars[i], i == show ? View.VISIBLE : View.GONE);
+        v.setProgressBar(bars[show], 100, (int) Math.min(100, Math.round(frac * 100)), false);
+        v.setTextViewText(R.id.sc_left, total <= limMs ? dur(limMs - total) + " left today" : dur(total - limMs) + " over your limit");
+        v.setTextColor(R.id.sc_left, frac > 1 ? 0xFFE77E66 : Widgets.MUTED);
+        // Yesterday up to the same time, for a fair comparison.
+        long yTotal = 0;
+        for (long t : usage(c, midnight - 86400000L, now - 86400000L).values()) yTotal += t;
         long diff = total - yTotal;
-        v.setTextViewText(R.id.sc_sub, yTotal == 0 ? "so far today" : (Math.abs(diff) < 60000 ? "about the same as" : dur(Math.abs(diff)) + (diff > 0 ? " more than" : " less than")) + " yesterday by now");
+        v.setTextViewText(R.id.sc_sub, yTotal == 0 ? "" : Math.abs(diff) < 60000 ? "= yesterday" : (diff > 0 ? "▲ " : "▼ ") + dur(Math.abs(diff)) + " vs yesterday");
         v.setTextColor(R.id.sc_sub, yTotal == 0 || Math.abs(diff) < 60000 ? Widgets.MUTED : diff > 0 ? 0xFFF0A040 : 0xFF55B981);
-        Widgets.ts(v, R.id.sc_total, 40, k);
-        List<Map.Entry<String, Long>> apps = new ArrayList<>(today.entrySet());
+        Widgets.ts(v, R.id.sc_total, 34, k);
+        // The last 7 days (past days are worked out once and kept), with a line at the limit; days over it are red.
+        v.removeAllViews(R.id.sc_days);
+        if (Build.VERSION.SDK_INT >= 31) {
+            JSONObject kept;
+            try { kept = new JSONObject(p.getString("sc_days", "{}")); } catch (Exception e) { kept = new JSONObject(); }
+            JSONObject keep = new JSONObject();
+            long[] mins = new long[7];
+            for (int i = 6; i >= 0; i--) {
+                LocalDate d = today.minusDays(i);
+                long ms;
+                if (i == 0) ms = total;
+                else if (kept.has(d.toString())) ms = kept.optLong(d.toString());
+                else {
+                    long s0 = d.atStartOfDay(z).toInstant().toEpochMilli(), s1 = d.plusDays(1).atStartOfDay(z).toInstant().toEpochMilli();
+                    ms = 0;
+                    try { for (long t : usage(c, s0, s1).values()) ms += t; } catch (Exception ignored) {}
+                }
+                if (i > 0) try { keep.put(d.toString(), ms); } catch (Exception ignored) {}
+                mins[6 - i] = ms / 60000;
+            }
+            p.edit().putString("sc_days", keep.toString()).apply();
+            int max = lim;
+            for (long m : mins) max = (int) Math.max(max, m);
+            max = (int) (max * 1.1);
+            for (int i = 0; i < 7; i++) {
+                int m = (int) mins[i];
+                v.addView(R.id.sc_days, Widgets.ssCol(c, m, max, lim, 36, m > lim ? 0xFFE77E66 : 0xFFA78BF0, i == 6, today.minusDays(6 - i).toString(),
+                        m <= 0 ? "" : String.format(Locale.US, "%.1f", m / 60.0), k));
+            }
+        } else v.setViewVisibility(R.id.sc_days, View.GONE);
+        // Every app over a minute today, most used first: a scrolling list (ListService kind "apps").
+        List<Map.Entry<String, Long>> apps = new ArrayList<>(todayUse.entrySet());
         apps.removeIf(x -> x.getValue() < 60000);
-        apps.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
-        v.removeAllViews(R.id.sc_apps);
-        int[] sz = Widgets.sizeDp(c, wid);
-        int fit = (int) Math.max(2, (sz[1] - (26 + 60 + 20 + 30) * k - 26) / (40 * k));
-        long top = apps.isEmpty() ? 1 : apps.get(0).getValue();
-        PackageManager pm = c.getPackageManager();
-        for (int i = 0; i < Math.min(fit, apps.size()); i++) {
-            String pkg = apps.get(i).getKey();
-            RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.item_app_row);
-            String name = pkg;
-            try {
-                android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
-                name = String.valueOf(pm.getApplicationLabel(ai));
-                row.setImageViewBitmap(R.id.app_icon, bitmap(pm.getApplicationIcon(ai), Math.round(28 * c.getResources().getDisplayMetrics().density)));
-            } catch (Exception ignored) {}
-            row.setTextViewText(R.id.app_name, name);
-            row.setTextViewText(R.id.app_time, dur(apps.get(i).getValue()));
-            row.setProgressBar(R.id.app_bar, 100, (int) Math.round(apps.get(i).getValue() * 100.0 / top), false);
-            row.setTextViewTextSize(R.id.app_name, TypedValue.COMPLEX_UNIT_SP, 12.5f * k);
-            row.setTextViewTextSize(R.id.app_time, TypedValue.COMPLEX_UNIT_SP, 13.5f * k);
-            v.addView(R.id.sc_apps, row);
-        }
-        if (apps.isEmpty()) v.addView(R.id.sc_apps, Pages.note(c, "Nothing over a minute yet today.", k));
+        apps.sort((x, y) -> Long.compare(y.getValue(), x.getValue()));
+        JSONArray rows = new JSONArray();
+        for (int i = 0; i < Math.min(40, apps.size()); i++) rows.put(new JSONArray().put(apps.get(i).getKey()).put(apps.get(i).getValue() / 60000 * 60000));
+        p.edit().putString("sc_rows_" + wid, rows.toString()).apply();
+        Widgets.list(c, v, wid, R.id.sc_list, R.id.sc_empty, "apps");
         return v;
+    }
+
+    /** 240 → "4h", 90 → "1h 30m". */
+    private static String limLabel(int min) { return min % 60 == 0 ? (min / 60) + "h" : dur(min * 60_000L); }
+
+    /** One app's row for the Screen time list: icon, name, time, and a bar against the most-used app. */
+    static RemoteViews appRow(Context c, String pkg, long ms, long top, float k) {
+        RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.item_app_row);
+        PackageManager pm = c.getPackageManager();
+        String name = pkg;
+        try {
+            android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+            name = String.valueOf(pm.getApplicationLabel(ai));
+            row.setImageViewBitmap(R.id.app_icon, bitmap(pm.getApplicationIcon(ai), Math.round(28 * c.getResources().getDisplayMetrics().density)));
+        } catch (Exception ignored) {}
+        row.setTextViewText(R.id.app_name, name);
+        row.setTextViewText(R.id.app_time, dur(ms));
+        row.setProgressBar(R.id.app_bar, 100, (int) Math.round(ms * 100.0 / Math.max(1, top)), false);
+        row.setTextViewTextSize(R.id.app_name, TypedValue.COMPLEX_UNIT_SP, 12.5f * k);
+        row.setTextViewTextSize(R.id.app_time, TypedValue.COMPLEX_UNIT_SP, 13.5f * k);
+        return row;
     }
 
     private static Bitmap bitmap(Drawable d, int px) {

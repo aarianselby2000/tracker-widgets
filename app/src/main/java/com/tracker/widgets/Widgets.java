@@ -90,7 +90,14 @@ final class Widgets {
             }
         }
         if (all || on.contains(WeatherWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, WeatherWidget.class))) m.updateAppWidget(id, Extras.weather(c, id));
-        if (all || on.contains(ScreenTimeWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, ScreenTimeWidget.class))) m.updateAppWidget(id, Extras.screen(c, id));
+        if (all || on.contains(ScreenTimeWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, ScreenTimeWidget.class))) {
+            m.updateAppWidget(id, Extras.screen(c, id));
+            String ss = Integer.toHexString((WidgetData.prefs(c).getString("sc_rows_" + id, "") + "|" + scale(c, id)).hashCode()), sk = "sc_sig_" + id;
+            if (!ss.equals(WidgetData.prefs(c).getString(sk, ""))) {   // reload the app list only when it changed (keeps your scroll place)
+                WidgetData.prefs(c).edit().putString(sk, ss).apply();
+                m.notifyAppWidgetViewDataChanged(id, R.id.sc_list);
+            }
+        }
         if (all || on.contains(CalendarWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, CalendarWidget.class))) {
             m.updateAppWidget(id, Extras.calendar(c, id));
             String cs = Integer.toHexString((WidgetData.prefs(c).getString("cal_rows_" + id, "") + "|" + scale(c, id)).hashCode()), ck = "cal_sig_" + id;
@@ -575,7 +582,7 @@ final class Widgets {
 
     /** One day's bar for Sleep & Study: height against max (a line at target when there is one), the newest brighter. */
     @androidx.annotation.RequiresApi(31)
-    private static RemoteViews ssCol(Context c, int val, int max, int target, float area, int color, boolean newest, String date, String label, float k) {
+    static RemoteViews ssCol(Context c, int val, int max, int target, float area, int color, boolean newest, String date, String label, float k) {
         RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.item_ss_col);
         area = Math.max(12, area);
         float bh = val > 0 ? Math.max(3, Math.min(1f, val / (float) max) * area) : 0;

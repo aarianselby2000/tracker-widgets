@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
         goalField(R.id.step_goal, "steps_goal", Extras.goal(this), 500);
         goalField(R.id.goal_min, "steps_goal_min", Extras.goalMin(this), 5);
         goalField(R.id.goal_kcal, "steps_goal_kcal", Extras.goalKcal(this), 50);
+        goalField(R.id.screen_limit, "screen_limit", Extras.screenLimit(this), 15);
     }
 
     /** A goal box for the Steps rings: saved as you type (once it's at least the minimum) and the widget redrawn. */
