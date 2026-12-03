@@ -669,14 +669,17 @@ final class Widgets {
         common(c, v, d, "#inbox", InboxWidget.class);
         float k = scale(c, wid);
         title(v, k);
-        ts(v, R.id.btn_quick, 12, k);
         list(c, v, wid, R.id.inbox_list, R.id.inbox_empty, "inbox");
-        v.setOnClickPendingIntent(R.id.btn_quick, entry(c, "quick", null, false));
-        // Update: the Tracker checks your email and texts now (it opens out of sight, like Sync).
+        // How many are waiting, in the title ("INBOX · 6").
+        JSONArray all = WidgetData.w(c).optJSONArray("i");
+        java.util.Set<String> gone = Phone.pendingSugs(c);
+        int n = 0;
+        for (int i = 0; all != null && i < all.length(); i++) { JSONArray r = all.optJSONArray(i); if (r != null && !gone.contains(r.optString(0))) n++; }
+        v.setTextViewText(R.id.title_text, n > 0 ? "INBOX · " + n : "INBOX");
+        // Sync here also has the Tracker check your email and texts (the old Update button, merged in 4.3).
         Intent chk = new Intent(c, SyncActivity.class).putExtra("check", "inbox").setData(Uri.parse("tracker://check/inbox"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-        v.setOnClickPendingIntent(R.id.btn_check, PendingIntent.getActivity(c, 7778, chk, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        ts(v, R.id.btn_check, 12, k);
+        v.setOnClickPendingIntent(R.id.refresh, PendingIntent.getActivity(c, 7778, chk, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         return v;
     }
 

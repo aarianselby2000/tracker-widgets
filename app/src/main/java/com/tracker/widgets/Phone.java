@@ -54,6 +54,7 @@ final class Phone {
         OneTimeWorkRequest r = new OneTimeWorkRequest.Builder(SendWorker.class).setConstraints(net)
                 .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build();
         WorkManager.getInstance(c).enqueueUniqueWork("tracker-send", ExistingWorkPolicy.APPEND_OR_REPLACE, r);
+        AutoSyncWorker.soon(c);   // and sync on its own 2 minutes after the last tap, if it's still waiting then
     }
 
     static JSONArray outbox(Context c) {

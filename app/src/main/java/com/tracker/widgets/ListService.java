@@ -64,7 +64,7 @@ public class ListService extends RemoteViewsService {
         @Override public void onDestroy() {}
         @Override public int getCount() { return rows.size(); }
         @Override public RemoteViews getLoadingView() { return null; }
-        @Override public int getViewTypeCount() { return 12; }
+        @Override public int getViewTypeCount() { return 14; }
         @Override public long getItemId(int i) { return i; }
         @Override public boolean hasStableIds() { return false; }
 
@@ -170,11 +170,23 @@ public class ListService extends RemoteViewsService {
                 JSONArray a = m != null ? m.optJSONArray("acc") : null;
                 for (int i = 0; a != null && i < a.length(); i++) if (a.optJSONObject(i) != null) rows.add(new JSONArray().put(a.optJSONObject(i)));
             } else if (kind.equals("inbox")) {
+                // Grouped by section (4.3): Money, School, Schedule, Health, then notes, each under a header with its count.
                 JSONArray a = w.optJSONArray("i");
                 Set<String> done = Phone.pendingSugs(c);
+                String[] order = {"money", "school", "schedule", "health", "note"};
+                Map<String, List<JSONArray>> by = new HashMap<>();
                 for (int i = 0; a != null && i < a.length(); i++) {
                     JSONArray r = a.optJSONArray(i);
-                    if (r != null && !done.contains(r.optString(0))) rows.add(r);
+                    if (r == null || done.contains(r.optString(0))) continue;
+                    String sec = r.optString(1).replace("_update", "");
+                    if (!java.util.Arrays.asList(order).contains(sec)) sec = "note";
+                    by.computeIfAbsent(sec, x -> new ArrayList<>()).add(r);
+                }
+                for (String sec : order) {
+                    List<JSONArray> l = by.get(sec);
+                    if (l == null) continue;
+                    rows.add(new JSONArray().put("__ihead").put(sec).put(l.size()));
+                    rows.addAll(l);
                 }
             } else {
                 JSONObject s = w.optJSONObject("s");
@@ -501,43 +513,54 @@ public class ListService extends RemoteViewsService {
         }
 
         /** [key, type, text, why, from, isUpdate, needsCard] like a suggestion in the Inbox. */
+        /** An Inbox row: a section header ["__ihead", section, count], or a suggestion
+         *  [key, type, what, why, from, apply (1 = changes something), money (1)] on one line. */
         RemoteViews inbox(JSONArray r) {
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.item_inbox);
             String key = r.optString(0), type = r.optString(1);
+            if ("__ihead".equals(key)) {
+                RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.item_inbox_head);
+                String sec = r.optString(1);
+                String[] tag = TAG.containsKey(sec) ? TAG.get(sec) : new String[]{"NOTES", "#9AA4B1"};
+                h.setTextViewText(R.id.ih_t, ("note".equals(sec) ? "NOTES" : tag[0]) + " · " + r.optInt(2));
+                h.setTextColor(R.id.ih_t, Widgets.parse(tag[1]));
+                Widgets.ts(h, R.id.ih_t, 11.5f, k);
+                return h;
+            }
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.item_inbox1);
             String[] tag = TAG.containsKey(type) ? TAG.get(type) : new String[]{type.toUpperCase(), "#9AA4B1"};
             int tc = Widgets.parse(tag[1]);
-            Widgets.pill(v, R.id.tag, R.id.tag_bg, R.id.tag_t, tag[0], tc, tc);
-            v.setInt(R.id.tag_bg, "setImageAlpha", 60);
-            v.setTextViewText(R.id.what_text, r.optString(2));
+            String what = r.optString(2), from = r.optString(4);
+            android.text.SpannableStringBuilder t = new android.text.SpannableStringBuilder(what);
+            if (!from.isEmpty()) {
+                int st = t.length();
+                t.append("  · ").append(from);
+                t.setSpan(new android.text.style.ForegroundColorSpan(Widgets.MUTED), st, t.length(), 0);
+                t.setSpan(new android.text.style.RelativeSizeSpan(0.85f), st, t.length(), 0);
+            }
+            v.setTextViewText(R.id.what_text, t);
             Widgets.ts(v, R.id.what_text, 12.5f, k);
-            Widgets.ts(v, R.id.from_text, 10.5f, k);
-            Widgets.ts(v, R.id.why_text, 10.5f, k);
-            for (int id : new int[]{R.id.tag_t, R.id.b0_t, R.id.b1_t, R.id.b2_t, R.id.b3_t, R.id.b4_t}) Widgets.ts(v, id, 11, k);
-            String why = r.optString(3), from = r.optString(4);
-            v.setTextViewText(R.id.from_text, "  " + from);
-            v.setTextViewText(R.id.why_text, why);
-            v.setViewVisibility(R.id.why_text, why.isEmpty() ? View.GONE : View.VISIBLE);
-            List<String[]> btns = new ArrayList<>();   // label, do, card
-            if (r.optInt(6) == 1) {
-                btns.add(new String[]{"My card", "add", "Self"});
-                btns.add(new String[]{"Mom", "add", "Mom"});
-                btns.add(new String[]{"Dad", "add", "Dad"});
-                btns.add(new String[]{"Cash", "add", "Cash"});
-                btns.add(new String[]{"Skip", "skip", ""});
-            } else if ("note".equals(type)) btns.add(new String[]{"Got it", "skip", ""});
+            for (int id : new int[]{R.id.i_add_t, R.id.i_skip_t}) Widgets.ts(v, id, 12, k);
+            for (int id : new int[]{R.id.c0_t, R.id.c1_t, R.id.c2_t, R.id.c3_t}) Widgets.ts(v, id, 11.5f, k);
+            Intent base = new Intent().putExtra("op", "sug").putExtra("key", key).putExtra("label", what);
+            boolean money = r.optInt(6) == 1, note = "note".equals(type);
+            // ✕ skips (on a note, ✓ OK just clears it).
+            Widgets.pill(v, R.id.i_skip, R.id.i_skip_bg, R.id.i_skip_t, note ? "✓ OK" : "✕", 0xFF2E3640, note ? Widgets.INK : Widgets.MUTED);
+            v.setOnClickFillInIntent(R.id.i_skip, new Intent(base).putExtra("do", "skip").putExtra("card", ""));
+            if (money || note) v.setViewVisibility(R.id.i_add, View.GONE);
             else {
-                btns.add(new String[]{r.optInt(5) == 1 ? "Apply" : "Add", "add", ""});
-                btns.add(new String[]{"Skip", "skip", ""});
+                Widgets.pill(v, R.id.i_add, R.id.i_add_bg, R.id.i_add_t, r.optInt(5) == 1 ? "Apply" : "Add", tc, Widgets.ON_PRIMARY);
+                v.setOnClickFillInIntent(R.id.i_add, new Intent(base).putExtra("do", "add").putExtra("card", ""));
             }
-            for (int i = 0; i < PILLS5.length; i++) {
-                int[] p = PILLS5[i];
-                if (i >= btns.size()) { v.setViewVisibility(p[0], View.GONE); continue; }
-                String[] b = btns.get(i);
-                boolean primary = "add".equals(b[1]) && (i == 0 || r.optInt(6) == 1);
-                Widgets.pill(v, p[0], p[1], p[2], b[0], primary ? tc : 0xFF2E3640, primary ? Widgets.ON_PRIMARY : Widgets.INK);
-                v.setOnClickFillInIntent(p[0], new Intent().putExtra("op", "sug").putExtra("key", key).putExtra("do", b[1]).putExtra("card", b[2])
-                        .putExtra("label", r.optString(2)));
-            }
+            if (money) {
+                // Which account it goes to: Checking (the card called Self), Mom's card, Dad's card, Cash.
+                String[][] cards = {{"Checking", "Self"}, {"Mom", "Mom"}, {"Dad", "Dad"}, {"Cash", "Cash"}};
+                int[][] ids = {{R.id.c0, R.id.c0_bg, R.id.c0_t}, {R.id.c1, R.id.c1_bg, R.id.c1_t}, {R.id.c2, R.id.c2_bg, R.id.c2_t}, {R.id.c3, R.id.c3_bg, R.id.c3_t}};
+                for (int i = 0; i < 4; i++) {
+                    boolean first = i == 0;
+                    Widgets.pill(v, ids[i][0], ids[i][1], ids[i][2], cards[i][0], first ? tc : 0xFF2E3640, first ? Widgets.ON_PRIMARY : Widgets.INK);
+                    v.setOnClickFillInIntent(ids[i][0], new Intent(base).putExtra("do", "add").putExtra("card", cards[i][1]));
+                }
+            } else v.setViewVisibility(R.id.i_cards, View.GONE);
             return v;
         }
 
