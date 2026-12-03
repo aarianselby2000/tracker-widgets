@@ -17,7 +17,10 @@ import android.widget.Toast;
 
 import java.util.Map;
 
-/** Setup, styled like the Tracker: the phone link, what each widget does, texts for the Inbox, and app updates. */
+/**
+ * The app (4.9, dashboard): Home shows the connection, what's waiting, Sync now and a tile per widget with a live number;
+ * a tile opens that widget's page (what it shows + its settings), and the gear opens Settings (link, Claude, updates).
+ */
 public class MainActivity extends Activity {
     private EditText url;
     private TextView status, textsNote, connText;
@@ -36,17 +39,22 @@ public class MainActivity extends Activity {
         connText = findViewById(R.id.conn_text);
         connDot = findViewById(R.id.conn_dot);
         url.setText(WidgetData.url(this));
+        findViewById(R.id.gear).setOnClickListener(v -> page(R.id.settings_page));
+        findViewById(R.id.det_back).setOnClickListener(v -> page(R.id.home_page));
+        findViewById(R.id.set_back).setOnClickListener(v -> page(R.id.home_page));
+        ((TextView) findViewById(R.id.h_ver)).setText(Updater.installedName(this));
         findViewById(R.id.save).setOnClickListener(v -> saveAndTest());
         findViewById(R.id.open).setOnClickListener(v ->
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(WidgetData.TRACKER_URL))));
         TextView upd = findViewById(R.id.update_status);
         upd.setText("Version " + Updater.installedName(this) + " (build " + Updater.installedVersion(this) + ")");
+        tiles();
         findViewById(R.id.update).setOnClickListener(v -> Updater.check(this, upd));
         TextView show = findViewById(R.id.show_data);
         show.setOnClickListener(v -> {
             boolean open = status.getVisibility() != View.VISIBLE;
             status.setVisibility(open ? View.VISIBLE : View.GONE);
-            show.setText(open ? "WHAT THE WIDGETS SEE  ▴" : "WHAT THE WIDGETS SEE  ▾");
+            show.setText(open ? "What the widgets see  ▴" : "What the widgets see  ▾");
         });
         showValues(null);
         // The phone's own widgets: each asks for its access only when you tap it.
@@ -207,7 +215,7 @@ public class MainActivity extends Activity {
             hc = StepsHC.granted(this);
             all = hc && StepsHC.grantedAll(this);
             int primed = WidgetData.prefs(this).getInt("steps_import_n", 0);
-            hs = all ? (primed > 0 ? "✓ Connected · primed with " + primed + " past days from your Samsung Health export (tap ✓ to import a newer one)"
+            hs = all ? (primed > 0 ? "✓ Connected, with " + primed + " past days from your Samsung Health export. Tap ✓ to import a newer one."
                     : "✓ Connected. Tap Import to fill in past days: in Samsung Health, Settings → Download personal data, then pick the file that starts with "
                     + "com.samsung.shealth.activity.day_summary") : hc ? "✓ Steps connected. Tap More to add calories and active time" : st == androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE
                     ? "Tap Connect and allow Steps (Samsung Health needs to share Steps with Health Connect too)"
@@ -216,8 +224,7 @@ public class MainActivity extends Activity {
         String err = WidgetData.prefs(this).getString("steps_err", "");
         if (err.equals("BG")) err = "";
         if (hc && !err.isEmpty()) hs += '\n' + err;
-        String dg = WidgetData.prefs(this).getString("steps_diag", "");
-        if (hc && !dg.isEmpty()) hs += '\n' + dg;
+
         // The last thing Connect did, kept for 15 minutes so coming back to the app doesn't wipe it.
         String msg = WidgetData.prefs(this).getString("steps_msg", "");
         if (!hc && !msg.isEmpty() && System.currentTimeMillis() - WidgetData.prefs(this).getLong("steps_msg_at", 0) < 15 * 60_000L) hs = msg;
@@ -226,6 +233,11 @@ public class MainActivity extends Activity {
         boolean avail = false;
         try { avail = StepsHC.available(this); } catch (Throwable ignored) {}
         ((TextView) findViewById(R.id.perm_steps_b)).setText(all ? (WidgetData.prefs(this).getInt("steps_import_n", 0) > 0 ? "✓" : "Import") : hc ? "More" : avail ? "Connect" : "Get it");
+        android.content.SharedPreferences bp = WidgetData.prefs(this);
+        ((TextView) findViewById(R.id.det_batt)).setText(bp.getBoolean("bt_ok", false)
+                ? "✓ On. Tap 🔋 Battery on the widget to see battery use by app. It counts from " + Battery.EVERY / 60_000 + "-minute readings, so the first numbers show up a little after you start."
+                : "Needs a one-time permission from a computer (Developer options → wireless debugging):\nadb shell pm grant com.tracker.widgets android.permission.DUMP\nadb shell pm grant com.tracker.widgets android.permission.PACKAGE_USAGE_STATS");
+        refreshTiles();
     }
 
     /** Health Connect's own screen, where Samsung Health's access (App permissions → Samsung Health) can be checked. */
@@ -245,9 +257,12 @@ public class MainActivity extends Activity {
     private void showSync() {
         boolean in = TrackerWeb.signedIn();
         ((TextView) findViewById(R.id.sync_t)).setText(in
-                ? "✓ Signed in to Claude here. ⟳ Sync on any widget (or Sync now) opens the Tracker out of sight for a few seconds so it adds what the widgets sent."
+                ? "✓ Signed in to Claude here. Sync (on any widget or the home screen) opens the Tracker out of sight for a few seconds so it adds what the widgets sent. It also runs by itself 2 minutes after your last tap."
                 : "Widgets send to the sheet; only the Tracker can add it to your data, so Sync needs to open the Tracker here. Sign in to Claude once to let it.");
         ((TextView) findViewById(R.id.sync_signin)).setText(in ? "Open the Tracker here" : "Sign in to Claude");
+        TextView note = findViewById(R.id.h_note);
+        note.setText("Sign in to Claude in Settings so Sync can reach the Tracker.");
+        note.setVisibility(in ? View.GONE : View.VISIBLE);
     }
 
     /** What the app sees of Health Connect, in words, for the line under Steps. */
@@ -259,6 +274,188 @@ public class MainActivity extends Activity {
         if (st == androidx.health.connect.client.HealthConnectClient.SDK_AVAILABLE) return (android.os.Build.VERSION.SDK_INT >= 34 ? "built in" : "app" + v) + ", ready";
         if (st == androidx.health.connect.client.HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) return "app" + v + ", needs an update";
         return "not installed";
+    }
+
+    // ---------- Pages and tiles (4.9) ----------
+
+    private int shown = R.id.home_page;
+
+    private void page(int id) {
+        for (int p : new int[]{R.id.home_page, R.id.detail_page, R.id.settings_page}) findViewById(p).setVisibility(p == id ? View.VISIBLE : View.GONE);
+        ((android.widget.ScrollView) findViewById(id)).scrollTo(0, 0);
+        shown = id;
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (shown != R.id.home_page) { page(R.id.home_page); refreshTiles(); return; }
+        super.onBackPressed();
+    }
+
+    /** One tile: key, name, color, icon, what the widget shows, and the settings section on its page (0 = none). */
+    private static final Object[][] TILES = {
+            {"health", "Health", 0xFFEF6A6A, R.drawable.ic_health, R.id.sec_health,
+                    "Today's bars for calories, protein, carbs, fat, water and caffeine, what you ate with a score for each food, and your common foods to add again. Buttons for water, vitamins, creatine, Add food and 📷.\n\nSteps and active time aren't a widget: they go to the Tracker's Health section."},
+            {"money", "Money", 0xFF55B981, R.drawable.ic_money, 0,
+                    "Checking, savings and cash with their change since the 1st, your Mom and Dad cards, this month's spending against last month, and recent entries. Buttons for − Spent, ＋ Got and 📷."},
+            {"school", "School", 0xFF6B9CEC, R.drawable.ic_school, 0,
+                    "Your estimated GPA and each class's grade, then everything still due, soonest first."},
+            {"schedule", "Schedule", 0xFFE8BD34, R.drawable.ic_schedule, 0,
+                    "You and Miranda's whole day side by side, 12a to 12a, with ‹ › for the rest of the week.\n\nSleep & Study is its own widget (stack it with this one): last night and the week, study time by class, and the bed, wake and study buttons."},
+            {"inbox", "Inbox", 0xFF5BB3F0, R.drawable.ic_inbox, R.id.sec_inbox,
+                    "What the Tracker found in your email and texts, grouped by section, to add or skip with one tap. Sync on this widget also has the Tracker check for new ones."},
+            {"screen", "Screen time", 0xFFA78BF0, R.drawable.ic_screen, R.id.sec_screen,
+                    "Today's screen time against your limit, compared with yesterday, the last 7 days, and every app. 🔋 Battery flips it to battery use by app."},
+            {"weather", "Weather", 0xFF5BB3F0, R.drawable.ic_weather, R.id.sec_weather,
+                    "Now and feels-like, rain alerts, what to wear, sunrise and sunset, the next hours and the coming days (from Open-Meteo)."},
+            {"calendar", "Calendar", 0xFFF0AC55, R.drawable.ic_calendar, R.id.sec_calendar,
+                    "The month with colored dots from your phone's calendars, and what's coming up beside Miranda's schedule. Tap a day to see just that day."},
+    };
+    private final java.util.Map<String, TextView> tileVals = new java.util.HashMap<>();
+    private String screenToday = "–";
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private void tiles() {
+        android.widget.LinearLayout box = findViewById(R.id.tiles);
+        box.removeAllViews();
+        android.widget.LinearLayout row = null;
+        for (int i = 0; i < TILES.length; i++) {
+            Object[] t = TILES[i];
+            if (i % 2 == 0) {
+                row = new android.widget.LinearLayout(this);
+                row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+                android.widget.LinearLayout.LayoutParams rp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+                if (i > 0) rp.topMargin = dp(10);
+                box.addView(row, rp);
+            }
+            int color = (int) t[2];
+            android.widget.LinearLayout tile = new android.widget.LinearLayout(this);
+            tile.setOrientation(android.widget.LinearLayout.VERTICAL);
+            tile.setPadding(dp(14), dp(14), dp(14), dp(14));
+            tile.setMinimumHeight(dp(112));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor((color & 0x00FFFFFF) | 0x24000000);
+            bg.setCornerRadius(dp(20));
+            tile.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((color & 0x00FFFFFF) | 0x44000000), bg, null));
+            ImageView ic = new ImageView(this);
+            ic.setImageResource((int) t[3]);
+            tile.addView(ic, new android.widget.LinearLayout.LayoutParams(dp(24), dp(24)));
+            TextView name = new TextView(this);
+            name.setText((String) t[1]);
+            name.setTextColor(0xFFE9EDF2);
+            name.setTextSize(16);
+            name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            android.widget.LinearLayout.LayoutParams np = new android.widget.LinearLayout.LayoutParams(-2, -2);
+            np.topMargin = dp(12);
+            tile.addView(name, np);
+            TextView val = new TextView(this);
+            val.setTextColor(0xFF9AA4B1);
+            val.setTextSize(13);
+            val.setMaxLines(2);
+            val.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tile.addView(val);
+            tileVals.put((String) t[0], val);
+            final int idx = i;
+            tile.setOnClickListener(v -> openTile(idx));
+            android.widget.LinearLayout.LayoutParams tp = new android.widget.LinearLayout.LayoutParams(0, -1, 1);
+            if (i % 2 == 1) tp.leftMargin = dp(10);
+            row.addView(tile, tp);
+        }
+        refreshTiles();
+    }
+
+    private void openTile(int i) {
+        Object[] t = TILES[i];
+        ((TextView) findViewById(R.id.det_title)).setText((String) t[1]);
+        ((TextView) findViewById(R.id.det_title)).setTextColor((int) t[2]);
+        ((ImageView) findViewById(R.id.det_icon)).setImageResource((int) t[3]);
+        ((TextView) findViewById(R.id.det_desc)).setText((String) t[5]);
+        for (int s : new int[]{R.id.sec_health, R.id.sec_inbox, R.id.sec_screen, R.id.sec_weather, R.id.sec_calendar})
+            findViewById(s).setVisibility(s == (int) t[4] ? View.VISIBLE : View.GONE);
+        page(R.id.detail_page);
+    }
+
+    /** The live line on each tile, from what the widgets already have (nothing is downloaded for it). */
+    private void refreshTiles() {
+        if (tileVals.isEmpty()) return;
+        org.json.JSONObject w = WidgetData.w(this);
+        set("health", () -> {
+            org.json.JSONObject h = w.optJSONObject("h");
+            if (h == null || !h.has("kcal")) return "Food, water, supplements";
+            double k = h.optDouble("kcal", 0), kt = h.optDouble("kcalT", 0);
+            for (org.json.JSONObject e : Phone.pendingOf(this, "food")) k += e.optDouble("kcal", 0);
+            return String.format(java.util.Locale.US, "%,d", Math.round(k)) + (kt > 0 ? String.format(java.util.Locale.US, " / %,d", Math.round(kt)) : "") + " kcal";
+        });
+        set("money", () -> {
+            org.json.JSONObject m = w.optJSONObject("m");
+            org.json.JSONArray acc = m != null ? m.optJSONArray("acc") : null;
+            org.json.JSONObject pick = null;
+            for (int i = 0; acc != null && i < acc.length(); i++) {
+                org.json.JSONObject a = acc.optJSONObject(i);
+                if (a != null && (pick == null || a.optString("name").toLowerCase(java.util.Locale.US).contains("check"))) { if (pick == null || !pick.optString("name").toLowerCase(java.util.Locale.US).contains("check")) pick = a; }
+            }
+            if (pick == null || pick.isNull("bal")) return "Accounts and spending";
+            return Widgets.dollars(pick.optDouble("bal")) + " " + pick.optString("name").toLowerCase(java.util.Locale.US);
+        });
+        set("school", () -> {
+            org.json.JSONArray a = w.optJSONArray("a");
+            org.json.JSONObject g = w.optJSONObject("g");
+            String due = a == null ? "" : a.length() == 0 ? "Nothing due" : a.length() + " due";
+            String gpa = g == null || g.isNull("gpa") ? "" : String.format(java.util.Locale.US, "GPA %.2f", g.optDouble("gpa"));
+            return due.isEmpty() && gpa.isEmpty() ? "Grades and what's due" : due + (due.isEmpty() || gpa.isEmpty() ? "" : " · ") + gpa;
+        });
+        set("schedule", () -> {
+            org.json.JSONObject s = w.optJSONObject("s");
+            if (s == null || !java.time.LocalDate.now().toString().equals(s.optString("date"))) return "You and Miranda's day";
+            org.json.JSONArray me = s.optJSONArray("me");
+            java.time.LocalTime t = java.time.LocalTime.now();
+            int now = t.getHour() * 60 + t.getMinute();
+            for (int i = 0; me != null && i < me.length(); i++) {
+                org.json.JSONArray e = me.optJSONArray(i);
+                if (e == null || e.optInt(1) <= now) continue;
+                return (e.optInt(0) <= now ? "Now: " : Widgets.clock(e.optInt(0)).replace(":00", "").replace(" AM", "a").replace(" PM", "p") + " ") + e.optString(2);
+            }
+            return "Nothing else today";
+        });
+        set("inbox", () -> {
+            org.json.JSONArray all = w.optJSONArray("i");
+            if (all == null) return "Email and texts";
+            java.util.Set<String> gone = Phone.pendingSugs(this);
+            int n = 0;
+            for (int i = 0; i < all.length(); i++) { org.json.JSONArray r = all.optJSONArray(i); if (r != null && !gone.contains(r.optString(0))) n++; }
+            return n == 0 ? "All clear" : n + " to add";
+        });
+        set("screen", () -> Extras.usageAllowed(this) ? screenToday + " today" : "Needs usage access");
+        set("weather", () -> {
+            org.json.JSONObject cur = new org.json.JSONObject(WidgetData.prefs(this).getString("wx", "{}")).optJSONObject("current");
+            if (cur == null) return "Now and the week";
+            return Math.round(cur.optDouble("temperature_2m")) + "° · " + Extras.wmo(cur.optInt("weather_code"), cur.optInt("is_day", 1) == 1)[1];
+        });
+        set("calendar", () -> Extras.granted(this, android.Manifest.permission.READ_CALENDAR) ? "Month and coming up" : "Needs calendar access");
+        // Today's screen time is a scan of the day's app use, so it's read off the main thread.
+        if (Extras.usageAllowed(this)) new Thread(() -> {
+            long midnight = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(), total = 0;
+            try { for (long ms : Extras.usage(getApplicationContext(), midnight, System.currentTimeMillis()).values()) total += ms; } catch (Throwable ignored) {}
+            String v = Extras.dur(total);
+            new Handler(Looper.getMainLooper()).post(() -> { screenToday = v; set("screen", () -> screenToday + " today"); });
+        }).start();
+    }
+
+    private interface Val { String get() throws Exception; }
+
+    private void set(String key, Val f) {
+        TextView t = tileVals.get(key);
+        if (t == null) return;
+        try { t.setText(f.get()); } catch (Exception e) { t.setText(""); }
+    }
+
+    /** 3 min ago → "3m", 2 hours → "2h", 3 days → "3d"; never → "–". */
+    private static String shortAgo(long at) {
+        if (at <= 0) return "–";
+        long m = Math.max(0, (System.currentTimeMillis() - at) / 60_000);
+        return m < 1 ? "now" : m < 60 ? m + "m" : m < 48 * 60 ? (m / 60) + "h" : (m / 1440) + "d";
     }
 
     @Override
@@ -325,7 +522,16 @@ public class MainActivity extends Activity {
         if (!wait.isEmpty()) conn += "\n" + wait;
         connText.setText(conn);
         connDot.setColorFilter(dot);
+        // Home: one word for the connection, and three numbers.
+        ((ImageView) findViewById(R.id.h_dot)).setColorFilter(dot);
+        ((TextView) findViewById(R.id.h_conn)).setText(err != null ? "Can't reach the sheet" : d.isEmpty() ? (WidgetData.url(this).isEmpty() ? "Not set up: open Settings" : "Not connected")
+                : WidgetData.canSend(this) ? "Connected" : "Read-only link");
+        ((TextView) findViewById(R.id.st_wait)).setText(String.valueOf(Phone.pending(this).size()));
+        ((TextView) findViewById(R.id.st_sync)).setText(shortAgo(WidgetData.fetchedAt(this)));
+        ((TextView) findViewById(R.id.st_tracker)).setText(shortAgo(Phone.updatedAt(this)));
         StringBuilder s = new StringBuilder();
+        String dg = WidgetData.prefs(this).getString("steps_diag", "");
+        if (!dg.isEmpty()) s.append("steps: ").append(dg).append("\n\n");
         if (d.isEmpty()) s.append("No values yet.");
         else for (Map.Entry<String, String> e : d.entrySet()) {
             if (e.getKey().startsWith("json")) continue;
