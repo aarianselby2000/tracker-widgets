@@ -211,6 +211,7 @@ public class ListService extends RemoteViewsService {
             if (kind.equals("acct")) return account(r.optJSONObject(0), pos);
             if (kind.equals("foods")) return foodRow(r);
             if (kind.equals("steps")) return stepDay(r);
+            if (kind.equals("apps") && "b".equals(r.optString(3))) return Extras.battRow(c, r.optString(0), r.optString(1), r.optDouble(2), rows.get(0).optDouble(2), k);
             if (kind.equals("apps")) return Extras.appRow(c, r.optString(0), r.optLong(1), rows.isEmpty() ? 1 : rows.get(0).optLong(1), k);
             if (kind.equals("cal")) return calRow(r);
             if (kind.equals("health")) return healthPage(r.optString(0));

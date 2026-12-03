@@ -302,6 +302,13 @@ final class Extras {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_screen);
         float k = Widgets.scale(c, wid);
         header(c, v, ScreenTimeWidget.class, "today");
+        // Screen time or Battery (4.8): the button in the header flips between them, same layout.
+        boolean batt = "batt".equals(WidgetData.prefs(c).getString("sc_mode_" + wid, ""));
+        Pages.click(c, v, R.id.sc_flip, "op", "scmode", "wid", String.valueOf(wid), "to", batt ? "" : "batt");
+        v.setTextViewText(R.id.sc_flip, batt ? "📱 Screen" : "🔋 Battery");
+        v.setTextViewText(R.id.title_text, batt ? "BATTERY" : "SCREEN TIME");
+        try { Battery.sample(c); } catch (Throwable ignored) {}
+        if (batt) return battery(c, v, wid, k);
         if (!usageAllowed(c)) {
             v.setTextViewText(R.id.sc_total, "–");
             note(v, R.id.sc_note, "Open Tracker Widgets and tap Allow screen time (usage access). It stays on your phone.");
@@ -370,9 +377,112 @@ final class Extras {
         apps.sort((x, y) -> Long.compare(y.getValue(), x.getValue()));
         JSONArray rows = new JSONArray();
         for (int i = 0; i < Math.min(40, apps.size()); i++) rows.put(new JSONArray().put(apps.get(i).getKey()).put(apps.get(i).getValue() / 60000 * 60000));
+        v.setTextViewText(R.id.sc_empty, "Nothing over a minute yet today.");
         p.edit().putString("sc_rows_" + wid, rows.toString()).apply();
         Widgets.list(c, v, wid, R.id.sc_list, R.id.sc_empty, "apps");
         return v;
+    }
+
+    /** The Battery side: today's use as % of a full charge, vs yesterday by now, 7 days, and every app's share, scrolling. */
+    private static RemoteViews battery(Context c, RemoteViews v, int wid, float k) {
+        android.content.SharedPreferences p = WidgetData.prefs(c);
+        JSONArray rows = new JSONArray();
+        int[] bars = {R.id.sc_bar_g, R.id.sc_bar_o, R.id.sc_bar_r};
+        if (!p.getBoolean("bt_ok", false)) {
+            v.setTextViewText(R.id.sc_total, "–");
+            v.setTextViewText(R.id.sc_of, "");
+            v.setTextViewText(R.id.sc_sub, "");
+            v.setTextViewText(R.id.sc_left, "");
+            for (int b : bars) v.setViewVisibility(b, View.GONE);
+            v.removeAllViews(R.id.sc_days);
+            note(v, R.id.sc_note, "Battery by app needs a one-time permission from a computer: adb shell pm grant com.tracker.widgets android.permission.DUMP");
+            p.edit().putString("sc_rows_" + wid, rows.toString()).apply();
+            Widgets.list(c, v, wid, R.id.sc_list, R.id.sc_empty, "apps");
+            v.setTextViewText(R.id.sc_empty, "");
+            return v;
+        }
+        note(v, R.id.sc_note, "");
+        LocalDate today = LocalDate.now();
+        JSONObject days = Battery.days(c), day = days.optJSONObject(today.toString()), yday = days.optJSONObject(today.minusDays(1).toString());
+        double cap = Battery.capacity(c), mah = Battery.total(day), pct = mah / cap * 100;
+        v.setTextViewText(R.id.sc_total, Math.round(pct) + "%");
+        v.setTextViewText(R.id.sc_of, "of a full charge used today");
+        int show = pct > 100 ? 2 : pct > 75 ? 1 : 0;
+        for (int i = 0; i < 3; i++) v.setViewVisibility(bars[i], i == show ? View.VISIBLE : View.GONE);
+        v.setProgressBar(bars[show], 100, (int) Math.min(100, Math.round(pct)), false);
+        java.time.LocalTime t = java.time.LocalTime.now();
+        double y = Battery.byMinute(yday, t.getHour() * 60 + t.getMinute());
+        if (y >= 0) {
+            double d = pct - y / cap * 100;
+            v.setTextViewText(R.id.sc_sub, Math.abs(d) < 1 ? "= yesterday" : (d > 0 ? "▲ " : "▼ ") + Math.round(Math.abs(d)) + "% vs yesterday");
+            v.setTextColor(R.id.sc_sub, Math.abs(d) < 1 ? Widgets.MUTED : d > 0 ? 0xFFF0A040 : 0xFF55B981);
+        } else v.setTextViewText(R.id.sc_sub, "");
+        // The battery right now.
+        android.content.Intent bi = c.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+        String nowLine = "";
+        if (bi != null) {
+            int lvl = bi.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1), sc = bi.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+            int st = bi.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+            boolean chg = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL;
+            if (lvl >= 0) nowLine = "Battery now " + Math.round(lvl * 100f / sc) + "%" + (chg ? " · charging" : "");
+        }
+        v.setTextViewText(R.id.sc_left, nowLine + (day == null ? "" : (nowLine.isEmpty() ? "" : " · ") + "counting since " + firstTime(day)));
+        v.setTextColor(R.id.sc_left, Widgets.MUTED);
+        Widgets.ts(v, R.id.sc_total, 34, k);
+        // The last 7 days, with a line at a full charge (days with no readings are empty).
+        v.removeAllViews(R.id.sc_days);
+        if (Build.VERSION.SDK_INT >= 31) {
+            int[] pc = new int[7];
+            int max = 100;
+            for (int i = 0; i < 7; i++) { pc[i] = (int) Math.round(Battery.total(days.optJSONObject(today.minusDays(6 - i).toString())) / cap * 100); max = Math.max(max, pc[i]); }
+            max = (int) (max * 1.1);
+            for (int i = 0; i < 7; i++)
+                v.addView(R.id.sc_days, Widgets.ssCol(c, pc[i], max, 100, 36, pc[i] > 100 ? 0xFFE77E66 : 0xFFA78BF0, i == 6, today.minusDays(6 - i).toString(), pc[i] <= 0 ? "" : pc[i] + "%", k));
+        } else v.setViewVisibility(R.id.sc_days, View.GONE);
+        // Every app (and the system's parts) by its share of a full charge today.
+        JSONObject u = day != null ? day.optJSONObject("u") : null;
+        Map<String, double[]> byName = new HashMap<>();
+        Map<String, String> pkgOf = new HashMap<>();
+        for (java.util.Iterator<String> it = u == null ? null : u.keys(); it != null && it.hasNext(); ) {
+            String key = it.next();
+            String[] w = Battery.who(c, key);
+            double[] acc = byName.get(w[1]);
+            if (acc == null) { acc = new double[1]; byName.put(w[1], acc); pkgOf.put(w[1], w[0]); }
+            acc[0] += u.optDouble(key, 0);
+        }
+        List<Map.Entry<String, double[]>> list = new ArrayList<>(byName.entrySet());
+        list.sort((a, b) -> Double.compare(b.getValue()[0], a.getValue()[0]));
+        for (Map.Entry<String, double[]> e : list) {
+            double ap = e.getValue()[0] / cap * 100;
+            if (ap < 0.1 || rows.length() >= 40) continue;
+            rows.put(new JSONArray().put(pkgOf.get(e.getKey())).put(e.getKey()).put((Object) (Math.round(ap * 10) / 10.0)).put("b"));
+        }
+        p.edit().putString("sc_rows_" + wid, rows.toString()).apply();
+        Widgets.list(c, v, wid, R.id.sc_list, R.id.sc_empty, "apps");
+        v.setTextViewText(R.id.sc_empty, "Counting starts now: check back in a little while.");
+        return v;
+    }
+
+    private static String firstTime(JSONObject day) {
+        JSONArray h = day.optJSONArray("h");
+        JSONArray x = h != null && h.length() > 0 ? h.optJSONArray(0) : null;
+        return x == null ? "now" : Widgets.clock(x.optInt(0));
+    }
+
+    /** One app's battery row: same look as the screen time rows, with its % of a full charge. */
+    static RemoteViews battRow(Context c, String pkg, String name, double pct, double top, float k) {
+        RemoteViews row = new RemoteViews(c.getPackageName(), R.layout.item_app_row);
+        PackageManager pm = c.getPackageManager();
+        try {
+            android.content.pm.ApplicationInfo ai = pm.getApplicationInfo(pkg.isEmpty() ? "android" : pkg, 0);
+            row.setImageViewBitmap(R.id.app_icon, bitmap(pm.getApplicationIcon(ai), Math.round(28 * c.getResources().getDisplayMetrics().density)));
+        } catch (Exception ignored) {}
+        row.setTextViewText(R.id.app_name, name);
+        row.setTextViewText(R.id.app_time, (pct < 10 ? String.format(Locale.US, "%.1f", pct) : String.valueOf(Math.round(pct))) + "%");
+        row.setProgressBar(R.id.app_bar, 100, (int) Math.round(pct * 100.0 / Math.max(0.1, top)), false);
+        row.setTextViewTextSize(R.id.app_name, TypedValue.COMPLEX_UNIT_SP, 12.5f * k);
+        row.setTextViewTextSize(R.id.app_time, TypedValue.COMPLEX_UNIT_SP, 13.5f * k);
+        return row;
     }
 
     /** 240 → "4h", 90 → "1h 30m". */

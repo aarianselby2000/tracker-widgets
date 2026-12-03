@@ -38,6 +38,12 @@ public class ActionReceiver extends BroadcastReceiver {
             Widgets.update(c, StepsWidget.class);
             return;
         }
+        if (op.equals("scmode")) {   // Screen time ⇄ Battery
+            int wid = num(i.getStringExtra("wid"));
+            if (wid != -1) WidgetData.prefs(c).edit().putString("sc_mode_" + wid, i.getStringExtra("to")).apply();
+            Widgets.update(c, ScreenTimeWidget.class);
+            return;
+        }
         if (op.equals("calday") || op.equals("calmon")) {   // Calendar: a day's events (empty = back to coming up), or ‹ › months
             int wid = num(i.getStringExtra("wid"));
             String to = i.getStringExtra("to");

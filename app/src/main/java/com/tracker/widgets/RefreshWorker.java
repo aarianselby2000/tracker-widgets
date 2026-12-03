@@ -24,6 +24,7 @@ public class RefreshWorker extends Worker {
         // Steps, active time and active calories go on to the Tracker's Health section whenever Health Connect is connected,
         // with or without a Steps widget (4.5: I don't use the widget, only the Tracker).
         try { if (StepsHC.granted(c)) StepsHC.refresh(c); } catch (Throwable ignored) {}
+        try { Battery.sample(c); } catch (Throwable ignored) {}   // battery by app keeps adding up even when the widget isn't redrawn
         WidgetData.prefs(c).edit().putString("last_error", err == null ? "" : err).apply();
         Widgets.updateAll(c);
         return Result.success();
