@@ -293,24 +293,24 @@ public class MainActivity extends Activity {
         super.onBackPressed();
     }
 
-    /** One tile: key, name, color, icon, what the widget shows, and the settings section on its page (0 = none). */
+    /** One tile: key, name, color, icon, settings section on its page (0 = none), what the widget shows, its widget, and a second widget (or null). */
     private static final Object[][] TILES = {
             {"health", "Health", 0xFFEF6A6A, R.drawable.ic_health, R.id.sec_health,
-                    "Today's bars for calories, protein, carbs, fat, water and caffeine, what you ate with a score for each food, and your common foods to add again. Buttons for water, vitamins, creatine, Add food and 📷.\n\nSteps and active time aren't a widget: they go to the Tracker's Health section."},
+                    "Today's bars for calories, protein, carbs, fat, water and caffeine, what you ate with a score for each food, and your common foods to add again. Buttons for water, vitamins, creatine, Add food and 📷.\n\nSteps and active time aren't a widget: they go to the Tracker's Health section.", FoodWidget.class, null},
             {"money", "Money", 0xFF55B981, R.drawable.ic_money, 0,
-                    "Checking, savings and cash with their change since the 1st, your Mom and Dad cards, this month's spending against last month, and recent entries. Buttons for − Spent, ＋ Got and 📷."},
+                    "Checking, savings and cash with their change since the 1st, your Mom and Dad cards, this month's spending against last month, and recent entries. Buttons for − Spent, ＋ Got and 📷.", MoneyWidget.class, null},
             {"school", "School", 0xFF6B9CEC, R.drawable.ic_school, 0,
-                    "Your estimated GPA and each class's grade, then everything still due, soonest first."},
+                    "Your estimated GPA and each class's grade, then everything still due, soonest first.", DeadlinesWidget.class, null},
             {"schedule", "Schedule", 0xFFE8BD34, R.drawable.ic_schedule, 0,
-                    "You and Miranda's whole day side by side, 12a to 12a, with ‹ › for the rest of the week.\n\nSleep & Study is its own widget (stack it with this one): last night and the week, study time by class, and the bed, wake and study buttons."},
+                    "You and Miranda's whole day side by side, 12a to 12a, with ‹ › for the rest of the week.\n\nSleep & Study is its own widget: last night and the week, study time by class, and the bed, wake and study buttons.", ScheduleWidget.class, SleepStudyWidget.class},
             {"inbox", "Inbox", 0xFF5BB3F0, R.drawable.ic_inbox, R.id.sec_inbox,
-                    "What the Tracker found in your email and texts, grouped by section, to add or skip with one tap. Sync on this widget also has the Tracker check for new ones."},
+                    "What the Tracker found in your email and texts, grouped by section, to add or skip with one tap. Sync on this widget also has the Tracker check for new ones.", InboxWidget.class, null},
             {"screen", "Screen time", 0xFFA78BF0, R.drawable.ic_screen, R.id.sec_screen,
-                    "Today's screen time against your limit, compared with yesterday, the last 7 days, and every app. 🔋 Battery flips it to battery use by app."},
+                    "Today's screen time against your limit, compared with yesterday, the last 7 days, and every app. 🔋 Battery flips it to battery use by app.", ScreenTimeWidget.class, null},
             {"weather", "Weather", 0xFF5BB3F0, R.drawable.ic_weather, R.id.sec_weather,
-                    "Now and feels-like, rain alerts, what to wear, sunrise and sunset, the next hours and the coming days (from Open-Meteo)."},
+                    "Now and feels-like, rain alerts, what to wear, sunrise and sunset, the next hours and the coming days (from Open-Meteo).", WeatherWidget.class, null},
             {"calendar", "Calendar", 0xFFF0AC55, R.drawable.ic_calendar, R.id.sec_calendar,
-                    "The month with colored dots from your phone's calendars, and what's coming up beside Miranda's schedule. Tap a day to see just that day."},
+                    "The month with colored dots from your phone's calendars, and what's coming up beside Miranda's schedule. Tap a day to see just that day.", CalendarWidget.class, null},
     };
     private final java.util.Map<String, TextView> tileVals = new java.util.HashMap<>();
     private String screenToday = "–";
@@ -366,7 +366,10 @@ public class MainActivity extends Activity {
         refreshTiles();
     }
 
+    private int curTile;
+
     private void openTile(int i) {
+        curTile = i;
         Object[] t = TILES[i];
         ((TextView) findViewById(R.id.det_title)).setText((String) t[1]);
         ((TextView) findViewById(R.id.det_title)).setTextColor((int) t[2]);
@@ -374,7 +377,36 @@ public class MainActivity extends Activity {
         ((TextView) findViewById(R.id.det_desc)).setText((String) t[5]);
         for (int s : new int[]{R.id.sec_health, R.id.sec_inbox, R.id.sec_screen, R.id.sec_weather, R.id.sec_calendar})
             findViewById(s).setVisibility(s == (int) t[4] ? View.VISIBLE : View.GONE);
+        pinRow(t);
         page(R.id.detail_page);
+    }
+
+    /** How many of this widget are placed, and buttons that ask the launcher to add one more (on its own, out of any stack). */
+    private void pinRow(Object[] t) {
+        Class<?> one = (Class<?>) t[6], two = (Class<?>) t[7];
+        android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(this);
+        int n = m.getAppWidgetIds(new ComponentName(this, one)).length;
+        String s = n == 0 ? "Not on your home screen yet." : n == 1 ? "On your home screen once." : "On your home screen " + n + " times.";
+        if (two != null) {
+            int n2 = m.getAppWidgetIds(new ComponentName(this, two)).length;
+            s += n2 == 0 ? " Sleep & Study isn't yet." : " Sleep & Study is" + (n2 > 1 ? " " + n2 + " times." : " too.");
+        }
+        s += "\n\nTo give it a page of its own: tap Add, then long-press the new widget and drag it to the right edge of the screen to make a new page. "
+                + "If it's also in a stack, long-press the stack and remove it from there.";
+        ((TextView) findViewById(R.id.det_pin_t)).setText(s);
+        findViewById(R.id.det_pin).setOnClickListener(v -> pin(one));
+        TextView b2 = findViewById(R.id.det_pin2);
+        b2.setVisibility(two == null ? View.GONE : View.VISIBLE);
+        if (two != null) b2.setOnClickListener(v -> pin(two));
+    }
+
+    private void pin(Class<?> cls) {
+        android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(this);
+        if (!m.isRequestPinAppWidgetSupported()) {
+            Toast.makeText(this, "Your launcher doesn't let apps add widgets. Long-press the home screen → Widgets → Tracker Widgets.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        m.requestPinAppWidget(new ComponentName(this, cls), null, null);
     }
 
     /** The live line on each tile, from what the widgets already have (nothing is downloaded for it). */
@@ -473,6 +505,7 @@ public class MainActivity extends Activity {
         });
         showTexts();
         showValues(null);
+        if (shown == R.id.detail_page) pinRow(TILES[curTile]);   // back from Android's "Add to home screen" box
     }
 
     private boolean hasAccess() {

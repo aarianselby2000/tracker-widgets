@@ -27,7 +27,7 @@
   </LinearLayout>
 
   <LinearLayout android:id="@+id/tiles" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="vertical" />
-  <TextView style="@style/AHelp" android:layout_marginTop="14dp" android:gravity="center" android:text="Tap a tile for its settings. To add one: long-press your home screen → Widgets → Tracker Widgets." />
+  <TextView style="@style/AHelp" android:layout_marginTop="14dp" android:gravity="center" android:text="Tap a tile for its settings, or to put that widget on its own home screen page." />
 </LinearLayout>
 </ScrollView>
 
@@ -42,6 +42,16 @@
   <LinearLayout style="@style/APanel" android:layout_marginTop="16dp">
     <TextView style="@style/AText" android:fontFamily="sans-serif-medium" android:text="What it shows" />
     <TextView android:id="@+id/det_desc" style="@style/AHelp" />
+  </LinearLayout>
+
+  <!-- 5.1: put this widget on the home screen by itself (Android asks; the launcher places it). -->
+  <TextView style="@style/ALabel" android:text="On your home screen" />
+  <LinearLayout style="@style/APanel">
+    <TextView android:id="@+id/det_pin_t" style="@style/AHelp" android:layout_marginTop="0dp" />
+    <LinearLayout style="@style/ARow" android:layout_marginTop="12dp">
+      <TextView android:id="@+id/det_pin" style="@style/ABtn" android:text="Add to home screen" />
+      <TextView android:id="@+id/det_pin2" style="@style/ABtn" android:layout_marginStart="8dp" android:text="Add Sleep &amp; Study" android:visibility="gone" />
+    </LinearLayout>
   </LinearLayout>
 
   <!-- Health: steps and activity for the Tracker's Health section -->
