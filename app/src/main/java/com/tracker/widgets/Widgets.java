@@ -72,7 +72,7 @@ final class Widgets {
             String sig = moneySig(c, w, id), key = "acct_sig_" + id;
             if (!sig.equals(WidgetData.prefs(c).getString(key, ""))) {
                 WidgetData.prefs(c).edit().putString(key, sig).apply();
-                m.notifyAppWidgetViewDataChanged(id, R.id.acct_stack);
+                m.notifyAppWidgetViewDataChanged(id, R.id.mrec_list);
             }
         }
         if (all || on.contains(ScheduleWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, ScheduleWidget.class))) {
@@ -106,7 +106,7 @@ final class Widgets {
     /** What the Money cards show: the accounts, entries still waiting, and the widget's size. */
     private static String moneySig(Context c, JSONObject w, int id) {
         JSONObject mo = w.optJSONObject("m");
-        StringBuilder s = new StringBuilder(mo == null ? "" : String.valueOf(mo.optJSONArray("acc")));
+        StringBuilder s = new StringBuilder(mo == null ? "" : String.valueOf(mo.has("feed") ? mo.optJSONArray("feed") : mo.optJSONArray("acc")));
         for (JSONObject e : Phone.pendingOf(c, "money")) s.append('|').append(e.optString("id"));
         s.append('|').append(scale(c, id));
         return Integer.toHexString(s.toString().hashCode()) + ":" + s.length();
@@ -282,31 +282,158 @@ final class Widgets {
 
     static final List<String> SPEND = Arrays.asList("Food", "Supplies", "Gifts", "Fun", "Bill");
 
+    /** Money (reworked in 4.1, my choices 2026-12-03): Checking, Savings and Cash as three rows, each with its change since
+     *  the 1st and a labeled bar (Checking: room above your minimum, with Mom's and Dad's card spending under it; Savings:
+     *  toward your goal; Cash: cash spent this month). Then this month's spending vs the same day last month, one scrolling
+     *  list of recent entries (ListService kind "mrec"), and Spent / Got / receipt. */
     static RemoteViews money(Context c, Map<String, String> d, JSONObject w, int wid) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_money);
         common(c, v, d, "#money", MoneyWidget.class);
         float k = scale(c, wid);
         title(v, k);
         JSONObject m = w.optJSONObject("m");
-        // Checking, Savings and Cash as a stack of cards: swipe up for the next one. Each card's name and balance are at
-        // its top, which is all that shows of the cards behind; its latest entries are lower down, on the front card.
-        Intent svc = new Intent(c, ListService.class).putExtra("kind", "acct").putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, wid);
-        svc.setData(Uri.parse("tracker://list/acct/" + wid));
-        v.setRemoteAdapter(R.id.acct_stack, svc);
-        v.setEmptyView(R.id.acct_stack, R.id.acct_empty);
-        // Tapping a card does nothing (swipe for the next one): the template only exists so the cards' taps go nowhere outside.
-        Intent none = new Intent(c, ActionReceiver.class).setAction(ActionReceiver.ACT_LIST);
-        v.setPendingIntentTemplate(R.id.acct_stack, PendingIntent.getBroadcast(c, 7100, none, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE));
+        JSONArray acc = m != null ? m.optJSONArray("acc") : null;
+        // This month's spending, plus what's waiting from the phone (by card too).
         Double spent = m != null ? opt(m, "spent") : num(d.get("month_spent"));
+        double pMom = 0, pDad = 0, pCash = 0;
         for (JSONObject e : Phone.pendingOf(c, "money"))
-            if ("out".equals(e.optString("dir")) && SPEND.contains(e.optString("type"))) spent = (spent == null ? 0 : spent) + e.optDouble("amount", 0);
-        v.setTextViewText(R.id.spent_text, spent == null ? "" : "Spent this month  " + dollars(spent));
-        ts(v, R.id.spent_text, 12.5f, k);
+            if ("out".equals(e.optString("dir")) && SPEND.contains(e.optString("type"))) {
+                double a = e.optDouble("amount", 0);
+                spent = (spent == null ? 0 : spent) + a;
+                String cd = e.optString("card");
+                if ("Mom".equals(cd)) pMom += a; else if ("Dad".equals(cd)) pDad += a; else if ("Cash".equals(cd)) pCash += a;
+            }
+        double total = spent == null ? 0 : spent;
+        JSONObject cs = m != null ? m.optJSONObject("cardSpend") : null;
+        v.removeAllViews(R.id.acct_rows);
+        int shown = 0;
+        for (int i = 0; acc != null && i < acc.length(); i++) {
+            JSONObject a = acc.optJSONObject(i);
+            if (a == null) continue;
+            String key = a.optString("k");
+            RemoteViews r = new RemoteViews(c.getPackageName(), R.layout.row_acct);
+            r.setTextViewText(R.id.ra_name, a.optString("name").toUpperCase(Locale.US));
+            r.setTextColor(R.id.ra_name, acctColor(key));
+            boolean has = a.has("bal") && !a.isNull("bal");
+            double pend = pendingEffect(c, key), bal = a.optDouble("bal", 0) + pend;
+            r.setTextViewText(R.id.ra_bal, has ? (pend != 0 ? "≈ " : "") + dollars(bal) : "–");
+            // How the balance moved since the 1st (Tracker 95+).
+            if (has && a.has("chg")) {
+                double chg = a.optDouble("chg", 0) + pend, base = bal - chg;
+                changeChip(r, R.id.ra_chg, chg, base > 0 ? chg / base * 100 : null, chg >= 0, true, null, k);
+            }
+            int bar = -1, pc = 0;
+            CharSequence lbl = "";
+            if (key.equals("checking") && has) {
+                double min = a.optDouble("min", 0), buf = a.optDouble("buffer", 0), room = bal - min;
+                String st = room < 0 ? "under" : room <= buf ? "close" : "ok";
+                bar = st.equals("under") ? R.id.ra_bar_r : st.equals("close") ? R.id.ra_bar_a : R.id.ra_bar_g;
+                r.setTextColor(R.id.ra_bal, st.equals("under") ? 0xFFF07070 : st.equals("close") ? 0xFFF0A040 : 0xFF55B981);
+                // Full at $200 above your minimum, or twice your minimum if that's more.
+                pc = room <= 0 ? 0 : (int) Math.round(Math.min(1, room / Math.max(min * 2, 200)) * 100);
+                lbl = room < 0 ? dollars(-room) + " below your " + whole(min) + " min" : whole(room) + " above your " + whole(min) + " min";
+                // Mom's and Dad's cards: spent on each this month (the bar is its share of all spending), vs the same day last month.
+                for (String who : new String[]{"Mom", "Dad"}) {
+                    JSONArray x = cs != null ? cs.optJSONArray(who) : null;
+                    double cur = (x != null ? x.optDouble(0, 0) : 0) + (who.equals("Mom") ? pMom : pDad), prev = x != null ? x.optDouble(1, 0) : 0;
+                    r.addView(R.id.ra_subs, subRow(c, who + " card", cur, prev, total, who.equals("Mom") ? R.id.rs_bar_p : R.id.rs_bar_b, k));
+                }
+            } else if (key.equals("savings") && has) {
+                double goal = a.optDouble("goal", 0);
+                if (goal > 0) {
+                    bar = R.id.ra_bar_b;
+                    pc = (int) Math.round(Math.max(0, Math.min(1, bal / goal)) * 100);
+                    lbl = Math.round(Math.max(0, bal / goal * 100)) + "% of " + whole(goal) + " goal";
+                }
+            } else if (key.equals("cash") && has) {
+                if (bal < 0) r.setTextColor(R.id.ra_bal, 0xFFF07070);
+                double cur = a.optDouble("spent", 0) + pCash, prev = a.optDouble("spentPrev", 0);
+                bar = R.id.ra_bar_y;
+                pc = total > 0 ? (int) Math.round(Math.min(1, cur / total) * 100) : 0;
+                SpannableStringBuilder b = new SpannableStringBuilder(whole(cur) + " spent this month");
+                String ch = spendChange(cur, prev, false, null);
+                if (!ch.isEmpty()) {
+                    b.append("  ");
+                    int s0 = b.length();
+                    b.append(ch);
+                    b.setSpan(new ForegroundColorSpan(cur - prev <= 0 ? 0xFF55B981 : 0xFFF07070), s0, b.length(), 0);
+                    b.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), s0, b.length(), 0);
+                }
+                lbl = b;
+            } else if (!has) lbl = a.optString("note");
+            for (int id : new int[]{R.id.ra_bar_g, R.id.ra_bar_a, R.id.ra_bar_r, R.id.ra_bar_b, R.id.ra_bar_y}) r.setViewVisibility(id, id == bar ? View.VISIBLE : View.GONE);
+            if (bar != -1) r.setProgressBar(bar, 100, pc, false);
+            r.setTextViewText(R.id.ra_lbl, lbl);
+            r.setViewVisibility(R.id.ra_barrow, bar == -1 && lbl.length() == 0 ? View.GONE : View.VISIBLE);
+            ts(r, R.id.ra_name, 13, k);
+            ts(r, R.id.ra_bal, 18, k);
+            ts(r, R.id.ra_lbl, 11, k);
+            v.addView(R.id.acct_rows, r);
+            shown++;
+        }
+        v.setViewVisibility(R.id.acct_empty, shown == 0 ? View.VISIBLE : View.GONE);
+        // This month's spending vs the same day last month (less is green).
+        v.setTextViewText(R.id.spent_val, spent == null ? "–" : dollars(spent));
+        if (m != null && m.has("spentPrev")) {
+            String pm = m.optString("prevMonth");
+            String mon = pm.length() >= 7 ? java.time.Month.of(Integer.parseInt(pm.substring(5, 7))).getDisplayName(java.time.format.TextStyle.SHORT, Locale.US) : "last month";
+            double prev = m.optDouble("spentPrev", 0), diff = total - prev;
+            if (total > 0 || prev > 0) {
+                v.setTextViewText(R.id.spent_chg, spendChange(total, prev, true, mon));
+                chipStyle(v, R.id.spent_chg, diff <= 0, k);
+            }
+        }
+        ts(v, R.id.spent_h, 12, k);
+        ts(v, R.id.spent_val, 15, k);
+        ts(v, R.id.mrec_h, 12, k);
+        list(c, v, wid, R.id.mrec_list, R.id.mrec_empty, "mrec");
         v.setOnClickPendingIntent(R.id.btn_out, entry(c, "money", "out", false));
         v.setOnClickPendingIntent(R.id.btn_in, entry(c, "money", "in", false));
-        v.setOnClickPendingIntent(R.id.btn_move, entry(c, "money", "move", false));
         v.setOnClickPendingIntent(R.id.btn_cam, entry(c, "money", "out", true));
         return v;
+    }
+
+    /** "$1,240" (whole dollars, for labels). */
+    static String whole(double x) { return (x < 0 ? "-$" : "$") + String.format(Locale.US, "%,.0f", Math.abs(x)); }
+
+    /** A ▲/▼ chip: the dollars and percent a balance moved. Green when it's good for you. */
+    private static void changeChip(RemoteViews r, int id, double chg, Double pct, boolean good, boolean withAmt, String vs, float k) {
+        String t = Math.abs(chg) < 0.005 ? "– no change" : (chg > 0 ? "▲ " : "▼ ") + dollars(Math.abs(chg)).replace("-", "")
+                + (pct == null ? "" : String.format(Locale.US, " (%s%.1f%%)", chg >= 0 ? "+" : "−", Math.abs(pct)));
+        r.setTextViewText(id, t);
+        if (Math.abs(chg) < 0.005) { r.setTextColor(id, MUTED); r.setInt(id, "setBackgroundResource", R.drawable.chip_gray); r.setViewVisibility(id, View.VISIBLE); ts(r, id, 10.5f, k); }
+        else chipStyle(r, id, good, k);
+    }
+
+    private static void chipStyle(RemoteViews r, int id, boolean good, float k) {
+        r.setTextColor(id, good ? 0xFF55B981 : 0xFFF07070);
+        r.setInt(id, "setBackgroundResource", good ? R.drawable.chip_good : R.drawable.chip_bad);
+        r.setViewVisibility(id, View.VISIBLE);
+        ts(r, id, 10.5f, k);
+    }
+
+    /** Spending now vs the same day last month: "▼ $96 vs Nov (−14%)", or short "▼ 31%". Empty when both are 0. */
+    private static String spendChange(double cur, double prev, boolean withAmt, String vs) {
+        if (cur < 0.005 && prev < 0.005) return "";
+        double diff = cur - prev;
+        String arrow = Math.abs(diff) < 0.005 ? "–" : diff > 0 ? "▲" : "▼";
+        String pct = prev > 0 ? String.format(Locale.US, "%s%.0f%%", diff >= 0 ? "+" : "−", Math.abs(diff / prev * 100)) : null;
+        if (withAmt) return arrow + " " + whole(Math.abs(diff)) + (vs == null ? "" : " vs " + vs) + (pct == null ? "" : " (" + pct + ")");
+        return arrow + " " + (pct != null ? pct.substring(1) : "new");
+    }
+
+    /** One card under Checking: name, a bar of its share of this month's spending, the amount and its change. */
+    private static RemoteViews subRow(Context c, String name, double cur, double prev, double total, int barId, float k) {
+        RemoteViews s = new RemoteViews(c.getPackageName(), R.layout.row_sub);
+        s.setTextViewText(R.id.rs_name, name);
+        s.setTextViewText(R.id.rs_val, whole(cur));
+        for (int id : new int[]{R.id.rs_bar_p, R.id.rs_bar_b}) s.setViewVisibility(id, id == barId ? View.VISIBLE : View.GONE);
+        s.setProgressBar(barId, 100, total > 0 ? (int) Math.round(Math.min(1, cur / total) * 100) : 0, false);
+        String ch = spendChange(cur, prev, false, null);
+        if (!ch.isEmpty()) { s.setTextViewText(R.id.rs_chg, ch); chipStyle(s, R.id.rs_chg, cur - prev <= 0, k); }
+        ts(s, R.id.rs_name, 11, k);
+        ts(s, R.id.rs_val, 11.5f, k);
+        return s;
     }
 
     static int acctColor(String key) { return key.equals("savings") ? 0xFF6B9CEC : key.equals("cash") ? 0xFFE8BD34 : 0xFF55B981; }

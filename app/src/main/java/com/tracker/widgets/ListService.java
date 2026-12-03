@@ -82,6 +82,27 @@ public class ListService extends RemoteViewsService {
                     try { if (set.containsKey(r.optString(0))) r.put(5, set.get(r.optString(0))); } catch (Exception ignored) {}
                     rows.add(r);
                 }
+            } else if (kind.equals("mrec")) {
+                // Money's recent entries across accounts, newest first: what's waiting from the phone, then the Tracker's
+                // feed (Tracker 95+: [M/D, source, amount, type, account or move type]). Rows: [title, sub, amount, in|out|move].
+                for (JSONObject e : Phone.pendingOf(c, "money")) {
+                    String dir = e.optString("dir"), cd = e.optString("card");
+                    double amt = e.optDouble("amount", 0) * ("out".equals(dir) ? -1 : 1);
+                    String acct = "move".equals(dir) ? e.optString("type") : "Self".equals(cd) || cd.isEmpty() ? "Checking" : cd;
+                    rows.add(new JSONArray().put("⏳ " + e.optString("source") + " · " + e.optString("type")).put(acct + " · waiting to sync")
+                            .put((Object) amt).put("move".equals(dir) ? "move" : amt > 0 ? "in" : "out"));
+                }
+                JSONObject mo = w.optJSONObject("m");
+                JSONArray f = mo != null ? mo.optJSONArray("feed") : null;
+                for (int i = 0; f != null && i < f.length(); i++) {
+                    JSONArray x = f.optJSONArray(i);
+                    if (x == null) continue;
+                    String src = x.optString(1), type = x.optString(3), acct = x.optString(4);
+                    double amt = x.optDouble(2, 0);
+                    boolean move = acct.equals(type);
+                    rows.add(new JSONArray().put(src.isEmpty() || src.equalsIgnoreCase(type) ? type : src + " · " + type)
+                            .put((move ? "Move" : acct) + " · " + x.optString(0)).put((Object) amt).put(move ? "move" : amt > 0 ? "in" : "out"));
+                }
             } else if (kind.equals("foods")) {
                 // Today's food (what's waiting from the phone first, then newest first), then RECENT: earlier foods to add again with ＋.
                 JSONObject h = w.optJSONObject("h");
@@ -167,6 +188,7 @@ public class ListService extends RemoteViewsService {
             if (pos >= rows.size()) return null;
             JSONArray r = rows.get(pos);
             if (kind.equals("assign")) return assign(r);
+            if (kind.equals("mrec")) return moneyRow(r);
             if (kind.equals("inbox")) return inbox(r);
             if (kind.equals("acct")) return account(r.optJSONObject(0), pos);
             if (kind.equals("foods")) return foodRow(r);
@@ -459,6 +481,22 @@ public class ListService extends RemoteViewsService {
                 String word = "doing".equals(prog) ? (exam ? "studying" : "in progress") : "ready".equals(prog) ? "ready" : "";
                 if (!word.isEmpty()) v.setTextViewText(R.id.cls_text, cls + (due.isEmpty() ? "" : (cls.isEmpty() ? "" : " · ") + Widgets.dueLabel(due)) + (exam ? " · exam" : "") + " · " + word);
             }
+            return v;
+        }
+
+        /** One Money entry: [title, sub, amount, in|out|move]. */
+        RemoteViews moneyRow(JSONArray r) {
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.item_mrec);
+            double amt = r.optDouble(2, 0);
+            String kd = r.optString(3);
+            v.setTextViewText(R.id.mr_t, r.optString(0));
+            v.setTextViewText(R.id.mr_s, r.optString(1));
+            v.setTextViewText(R.id.mr_a, (amt < 0 ? "−" : "+") + Widgets.dollars(Math.abs(amt)));
+            v.setTextColor(R.id.mr_a, "in".equals(kd) ? 0xFF55B981 : "move".equals(kd) ? Widgets.MUTED : Widgets.INK);
+            v.setOnClickFillInIntent(R.id.mr_root, new Intent());   // a tap does nothing
+            Widgets.ts(v, R.id.mr_t, 12.5f, k);
+            Widgets.ts(v, R.id.mr_s, 10.5f, k);
+            Widgets.ts(v, R.id.mr_a, 14, k);
             return v;
         }
 
