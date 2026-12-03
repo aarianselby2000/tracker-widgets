@@ -451,15 +451,13 @@ public class ListService extends RemoteViewsService {
                 else if (ms <= 0) Widgets.pill(v, R.id.chip, R.id.chip_bg, R.id.chip_t, "Overdue " + Widgets.fmtSpan(ms), Widgets.OVERDUE_BG, 0xFFFFFFFF);
                 else { int h = Widgets.bandHue(ms); Widgets.pill(v, R.id.chip, R.id.chip_bg, R.id.chip_t, Widgets.fmtSpan(ms), Widgets.chipBg(h), Widgets.chipFg(h)); }
             }
-            Object[][] opts = exam ? EXAM : HW;
-            for (int i = 0; i < PILLS4.length; i++) {
-                int[] p = PILLS4[i];
-                if (i >= opts.length) { v.setViewVisibility(p[0], View.GONE); continue; }
-                String val = (String) opts[i][0];
-                int h = (Integer) opts[i][2];
-                boolean on = val.equals(prog) || ("ready".equals(prog) && !exam && "doing".equals(val));
-                Widgets.pill(v, p[0], p[1], p[2], (String) opts[i][1], on ? Widgets.chipBg(h) : Widgets.SUNK, on ? Widgets.chipFg(h) : Widgets.MUTED);
-                v.setOnClickFillInIntent(p[0], new Intent().putExtra("op", "prog").putExtra("id", id).putExtra("v", val));
+            // No status buttons in the widget (since 4.0): the row of pills collapses when they're all hidden.
+            for (int[] p : PILLS4) v.setViewVisibility(p[0], View.GONE);
+            v.setOnClickFillInIntent(R.id.name_text, new Intent());   // a tap on the card does nothing
+            // In progress or ready, shown after the class: "CHEM · Fri 11:59p · doing".
+            if (!"todo".equals(prog)) {
+                String word = "doing".equals(prog) ? (exam ? "studying" : "in progress") : "ready".equals(prog) ? "ready" : "";
+                if (!word.isEmpty()) v.setTextViewText(R.id.cls_text, cls + (due.isEmpty() ? "" : (cls.isEmpty() ? "" : " · ") + Widgets.dueLabel(due)) + (exam ? " · exam" : "") + " · " + word);
             }
             return v;
         }

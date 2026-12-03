@@ -80,6 +80,11 @@ final class Widgets {
         }
         if (all || on.contains(DeadlinesWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, DeadlinesWidget.class))) {
             m.updateAppWidget(id, school(c, d, id));
+            String ds = Integer.toHexString((String.valueOf(WidgetData.w(c).optJSONArray("a")) + "|" + scale(c, id)).hashCode()), dk = "due_sig_" + id;
+            if (!ds.equals(WidgetData.prefs(c).getString(dk, ""))) {   // reload the list only when it changed (keeps your scroll place)
+                WidgetData.prefs(c).edit().putString(dk, ds).apply();
+                m.notifyAppWidgetViewDataChanged(id, R.id.due_list);
+            }
         }
         if (all || on.contains(WeatherWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, WeatherWidget.class))) m.updateAppWidget(id, Extras.weather(c, id));
         if (all || on.contains(ScreenTimeWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, ScreenTimeWidget.class))) m.updateAppWidget(id, Extras.screen(c, id));
@@ -448,22 +453,10 @@ final class Widgets {
         ts(v, R.id.gpa, 28, k);
         ts(v, R.id.gpa_cls, 11.5f, k);
         ts(v, R.id.due_h, 12, k);
-        // What's due soon, with the same status buttons as School.
-        v.removeAllViews(R.id.due_list);
-        JSONArray a = w.optJSONArray("a");
-        int n = a == null ? 0 : a.length();
-        int[] sz = sizeDp(c, wid);
-        int lines = g != null && g.optJSONArray("cls") != null ? Math.min(g.optJSONArray("cls").length(), 8) : 2;
-        int fit = (int) Math.max(1, (sz[1] - (26 + 30 + lines * 17 + 26) * k - 40) / (84 * k));
-        for (int i = 0; i < Math.min(fit, n); i++) {
-            JSONArray x = a.optJSONArray(i);
-            if (x == null) continue;
-            JSONArray row = new JSONArray().put("prog");
-            for (int j = 0; j < x.length(); j++) row.put(x.opt(j));
-            v.addView(R.id.due_list, Pages.prog(c, row, k));
-        }
-        if (n == 0) v.addView(R.id.due_list, Pages.note(c, "Nothing due. Open the Tracker once so this fills in.", k));
-        else if (n > fit) v.addView(R.id.due_list, Pages.note(c, "+" + (n - fit) + " more in the Tracker", k));
+        // Everything still due, soonest first (up to 40 from the Tracker): a scrolling list of name, class, due day and
+        // time left, with no status buttons (my choice, 2026-12-03; set status in the Tracker). ListService kind "assign".
+        list(c, v, wid, R.id.due_list, R.id.due_empty, "assign");
+        ts(v, R.id.due_empty, 12, k);
         return v;
     }
 
