@@ -86,8 +86,8 @@ public class ActionReceiver extends BroadcastReceiver {
                     boolean on = !"false".equals(i.getStringExtra("on"));
                     String which = i.getStringExtra("which");
                     e.put("on", on);
-                    if ("vit".equals(which) || "cr".equals(which)) e.put("which", which);
-                    String what = "vit".equals(which) ? "Vitamins" : "cr".equals(which) ? "Creatine" : "Supplements";
+                    if ("vit".equals(which) || "cr".equals(which) || "cr15".equals(which)) e.put("which", which);
+                    String what = "vit".equals(which) ? "Vitamins" : "cr".equals(which) ? "Creatine" : "cr15".equals(which) ? "Creatine 15 g (makes up last night)" : "Supplements";
                     msg = what + (on ? " checked" : " unchecked");
                     break;
                 }

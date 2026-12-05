@@ -187,9 +187,20 @@ final class Widgets {
         v.setTextViewText(R.id.btn_supps, vit ? "✓ Vitamins" : "Vitamins");
         v.setTextColor(R.id.btn_supps, vit ? 0xFF55B981 : MUTED);
         v.setOnClickPendingIntent(R.id.btn_supps, supp(c, "vit", !vit));
-        v.setTextViewText(R.id.btn_cr, cr ? "✓ Creatine" : "Creatine");
-        v.setTextColor(R.id.btn_cr, cr ? 0xFF55B981 : MUTED);
-        v.setOnClickPendingIntent(R.id.btn_cr, supp(c, "cr", !cr));
+        // Missed last night (Tracker 97+): 15 g today makes it up and keeps the creatine streak. crM = [missed day, streak kept, made up 0/1].
+        JSONArray crM = h != null ? h.optJSONArray("crM") : null;
+        boolean made = crM != null && crM.optInt(2) == 1;
+        Boolean p15 = Phone.pendingSupps(c, "cr15");
+        if (p15 != null) { made = p15; if (p15) cr = true; }
+        if (crM != null && !made) {
+            v.setTextViewText(R.id.btn_cr, (cr ? "✓ Creatine → " : "Creatine ") + "15 g");
+            v.setTextColor(R.id.btn_cr, 0xFFF0A040);
+            v.setOnClickPendingIntent(R.id.btn_cr, supp(c, "cr15", true));
+        } else {
+            v.setTextViewText(R.id.btn_cr, cr ? (made ? "✓ Creatine 15 g" : "✓ Creatine") : "Creatine");
+            v.setTextColor(R.id.btn_cr, cr ? 0xFF55B981 : MUTED);
+            v.setOnClickPendingIntent(R.id.btn_cr, supp(c, "cr", !cr));
+        }
         v.setOnClickPendingIntent(R.id.btn_food, entry(c, "food", null, false));
         v.setOnClickPendingIntent(R.id.btn_cam, entry(c, "food", null, true));
         return v;
