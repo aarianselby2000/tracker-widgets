@@ -26,6 +26,9 @@ The widgets are only as fresh as the last time the Tracker was open; each one sa
 - **School:** upcoming work with the Tracker's time-left chips and its status buttons (To do / Doing / Done; exams: Not started / Studying / Ready / Taken).
 - **Inbox:** what the Tracker found in email and texts, with Add (or which card paid) / Skip, grouped by section. Each section shows its 3 newest; the rest are behind "+ N more" (per widget). Each section header has **Clear all**: the first tap turns it red ("Clear N?"), a second tap within 4 s skips every item in that section (one `sug {key,do:"skip"}` per item).
 
+
+Look (5.4): widget backgrounds are 65% opaque (`wbg_*`, `#A6181D24`) and the cards, rows and buttons inside them are light see-through tints (`item_bg`, `soft_plain`, `card_front`/`card_back`, `btn_bg`, `btn_quiet`, `wx_track`), so the wallpaper shows through. The day timeline and week chart are drawn as ARGB pictures with a clear background at up to 1.05x density (RGB_565 at 1.5x before) to stay under the ~1 MB a widget update can carry.
+
 ## Texts (optional)
 With "Send my texts to the Tracker's Inbox" on and notification access granted, `TextListener` turns each incoming
 message notification from the texting app into a `text` entry (sender and message). Sent messages and sign-in codes are skipped.

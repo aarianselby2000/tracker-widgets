@@ -33,9 +33,9 @@ final class Timeline {
 
     /** w and h in pixels; d is the screen density; now is minutes since midnight. */
     static Bitmap draw(JSONArray me, JSONArray mi, int now, int w, int h, float d, float k) {
-        Bitmap b = Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.RGB_565);   // half the size of ARGB, so a page stays well under the 1 MB a widget update can carry
+        Bitmap b = Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.ARGB_8888);   // clear background (5.4); drawn at <= 1.05x density so a page stays under the 1 MB a widget update can carry
         Canvas cv = new Canvas(b);
-        cv.drawColor(0xFF1F252D);   // the page card's color
+        // 5.4: no fill, so the see-through card behind it shows.
         List<Ev> a = parse(me), m = parse(mi);
 
         // The whole day: from 7 AM (or the first thing that isn't sleep, if earlier) to midnight.

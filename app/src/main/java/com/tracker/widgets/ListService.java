@@ -246,7 +246,7 @@ public class ListService extends RemoteViewsService {
             Widgets.ts(v, R.id.page_title, 14, k);
             int now = java.time.LocalTime.now().getHour() * 60 + java.time.LocalTime.now().getMinute();
             int[] p = pageDp(190);
-            float dens = Math.min(1.5f, c.getResources().getDisplayMetrics().density);
+            float dens = Math.min(1.05f, c.getResources().getDisplayMetrics().density);   // 5.4: ARGB pictures, see Timeline
             v.setImageViewBitmap(R.id.day_img, Timeline.draw(day.optJSONArray("me"), day.optJSONArray("mi"), today ? now : -1,
                     Math.round(p[0] * dens), Math.round(p[1] * dens), dens, k));
             v.setOnClickFillInIntent(R.id.page, new Intent());
@@ -282,7 +282,7 @@ public class ListService extends RemoteViewsService {
                 v.setTextViewText(R.id.page_title, "THIS WEEK");
                 v.setTextViewText(R.id.page_hint, "3/3  swipe ↕");
                 int[] p = pageDp(170);
-                float dens = Math.min(1.5f, c.getResources().getDisplayMetrics().density);
+                float dens = Math.min(1.05f, c.getResources().getDisplayMetrics().density);   // 5.4: ARGB pictures, see Timeline
                 v.setImageViewBitmap(R.id.week_img, WeekChart.draw(h != null ? h.optJSONArray("week") : null, Math.round(p[0] * dens), Math.round(p[1] * dens), dens, k));
             } else {
                 v = new RemoteViews(c.getPackageName(), R.layout.item_health_today);

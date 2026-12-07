@@ -19,11 +19,10 @@ final class WeekChart {
     static final int BG = 0xFF1F252D, GRID = 0xFF2A313B, MUTED = 0xFF9AA4B1, INK = 0xFFE9EDF2;
     static final int BLUE = 0xFF6B9CEC, GREEN = 0xFF55B981, ORANGE = 0xFFF0A040, WATER = 0xFF5BB3F0;
 
-    /** week: [[date, kcal, kcalTarget, protein, proteinTarget, waterOz, waterGoal]] oldest first. RGB_565 keeps it small. */
+    /** week: [[date, kcal, kcalTarget, protein, proteinTarget, waterOz, waterGoal]] oldest first. Clear background, drawn at <= 1.05x density (5.4). */
     static Bitmap draw(JSONArray week, int w, int h, float d, float k) {
-        Bitmap b = Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.RGB_565);
+        Bitmap b = Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), Bitmap.Config.ARGB_8888);   // clear background (5.4)
         Canvas cv = new Canvas(b);
-        cv.drawColor(BG);
         int n = week == null ? 0 : week.length();
         String[] labels = {"CALORIES", "PROTEIN", "WATER"};
         int[][] idx = {{1, 2}, {3, 4}, {5, 6}};
