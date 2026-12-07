@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 5.3: an Inbox section header with its count and Clear all (a second tap within 4 s clears). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="5dp" android:paddingBottom="3dp" android:paddingEnd="6dp">
+  <TextView android:id="@+id/ih_t" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:fontFamily="sans-serif-condensed" android:textSize="11.5sp" android:textStyle="bold" android:letterSpacing="0.08" android:maxLines="1" />
+  <FrameLayout android:id="@+id/ih_clr" android:layout_width="wrap_content" android:layout_height="wrap_content"><ImageView android:id="@+id/ih_clr_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/pill" android:scaleType="fitXY" /><TextView android:id="@+id/ih_clr_t" style="@style/PillText" android:paddingStart="9dp" android:paddingEnd="9dp" android:paddingTop="2dp" android:paddingBottom="2dp" android:textSize="11sp" /></FrameLayout>
+</LinearLayout>

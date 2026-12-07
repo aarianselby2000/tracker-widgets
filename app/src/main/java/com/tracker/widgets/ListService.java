@@ -34,6 +34,8 @@ public class ListService extends RemoteViewsService {
     }
     // Inbox tags, colored like the Tracker's.
     static final Map<String, String[]> TAG = new HashMap<>();
+    /** How many items each Inbox section shows before "+ N more" (5.3). */
+    static final int INBOX_SHOW = 3;
     static {
         TAG.put("money", new String[]{"MONEY", "#55B981"});
         TAG.put("health", new String[]{"HEALTH", "#EF6A6A"});
@@ -64,7 +66,7 @@ public class ListService extends RemoteViewsService {
         @Override public void onDestroy() {}
         @Override public int getCount() { return rows.size(); }
         @Override public RemoteViews getLoadingView() { return null; }
-        @Override public int getViewTypeCount() { return 14; }
+        @Override public int getViewTypeCount() { return 16; }
         @Override public long getItemId(int i) { return i; }
         @Override public boolean hasStableIds() { return false; }
 
@@ -188,11 +190,18 @@ public class ListService extends RemoteViewsService {
                     if (!java.util.Arrays.asList(order).contains(sec)) sec = "note";
                     by.computeIfAbsent(sec, x -> new ArrayList<>()).add(r);
                 }
+                // 5.3: each section shows its INBOX_SHOW newest, the rest behind "+ N more" (opened per widget);
+                // the header carries every key in the section for Clear all.
+                Set<String> open = WidgetData.prefs(c).getStringSet("ib_open_" + wid, new java.util.HashSet<>());
                 for (String sec : order) {
                     List<JSONArray> l = by.get(sec);
                     if (l == null) continue;
-                    rows.add(new JSONArray().put("__ihead").put(sec).put(l.size()));
-                    rows.addAll(l);
+                    JSONArray keys = new JSONArray();
+                    for (JSONArray r : l) keys.put(r.optString(0));
+                    rows.add(new JSONArray().put("__ihead").put(sec).put(l.size()).put(keys.toString()));
+                    boolean all = open.contains(sec);
+                    rows.addAll(all ? l : l.subList(0, Math.min(INBOX_SHOW, l.size())));
+                    if (l.size() > INBOX_SHOW) rows.add(new JSONArray().put("__imore").put(sec).put(l.size() - INBOX_SHOW).put(all ? 1 : 0));
                 }
             } else {
                 JSONObject s = w.optJSONObject("s");
@@ -526,13 +535,30 @@ public class ListService extends RemoteViewsService {
         RemoteViews inbox(JSONArray r) {
             String key = r.optString(0), type = r.optString(1);
             if ("__ihead".equals(key)) {
-                RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.item_inbox_head);
+                RemoteViews h = new RemoteViews(c.getPackageName(), R.layout.item_inbox_head2);
                 String sec = r.optString(1);
+                int n = r.optInt(2);
                 String[] tag = TAG.containsKey(sec) ? TAG.get(sec) : new String[]{"NOTES", "#9AA4B1"};
-                h.setTextViewText(R.id.ih_t, ("note".equals(sec) ? "NOTES" : tag[0]) + " · " + r.optInt(2));
+                h.setTextViewText(R.id.ih_t, ("note".equals(sec) ? "NOTES" : tag[0]) + " · " + n);
                 h.setTextColor(R.id.ih_t, Widgets.parse(tag[1]));
                 Widgets.ts(h, R.id.ih_t, 11.5f, k);
+                // Clear all: the first tap arms it (red "Clear N?") for ActionReceiver.ARM_MS, a second tap skips them all.
+                android.content.SharedPreferences p = WidgetData.prefs(c);
+                boolean armed = sec.equals(p.getString("ib_arm_" + wid, ""))
+                        && System.currentTimeMillis() - p.getLong("ib_arm_at_" + wid, 0) < ActionReceiver.ARM_MS;
+                Widgets.pill(h, R.id.ih_clr, R.id.ih_clr_bg, R.id.ih_clr_t, armed ? "Clear " + n + "?" : "Clear all",
+                        armed ? 0xFFE24B4A : 0xFF2E3640, armed ? 0xFFFFFFFF : Widgets.MUTED);
+                Widgets.ts(h, R.id.ih_clr_t, 11, k);
+                h.setOnClickFillInIntent(R.id.ih_clr, new Intent().putExtra("op", "ibclear").putExtra("sec", sec)
+                        .putExtra("keys", r.optString(3)).putExtra("wid", String.valueOf(wid)));
                 return h;
+            }
+            if ("__imore".equals(key)) {
+                RemoteViews m = new RemoteViews(c.getPackageName(), R.layout.item_inbox_more);
+                m.setTextViewText(R.id.im_t, r.optInt(3) == 1 ? "Show less" : "+ " + r.optInt(2) + " more");
+                Widgets.ts(m, R.id.im_t, 11.5f, k);
+                m.setOnClickFillInIntent(R.id.im_t, new Intent().putExtra("op", "ibmore").putExtra("sec", r.optString(1)).putExtra("wid", String.valueOf(wid)));
+                return m;
             }
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.item_inbox1);
             String[] tag = TAG.containsKey(type) ? TAG.get(type) : new String[]{type.toUpperCase(), "#9AA4B1"};

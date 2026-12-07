@@ -11,6 +11,8 @@ import org.json.JSONObject;
 public class ActionReceiver extends BroadcastReceiver {
     static final String ACT = "com.tracker.widgets.ACT";
     static final String ACT_LIST = "com.tracker.widgets.ACT_LIST";
+    /** How long an armed Inbox "Clear N?" waits for its second tap (5.3). */
+    static final long ARM_MS = 4000;
 
     private static int num(String s) {
         try { return Integer.parseInt(s); } catch (Exception e) { return -1; }
@@ -36,6 +38,53 @@ public class ActionReceiver extends BroadcastReceiver {
                 ed.apply();
             }
             Widgets.update(c, StepsWidget.class);
+            return;
+        }
+        if (op.equals("ibmore")) {   // Inbox: open or close the rest of a section (5.3)
+            int wid = num(i.getStringExtra("wid"));
+            String sec = i.getStringExtra("sec");
+            if (wid != -1 && sec != null) {
+                java.util.Set<String> open = new java.util.HashSet<>(WidgetData.prefs(c).getStringSet("ib_open_" + wid, new java.util.HashSet<>()));
+                if (!open.remove(sec)) open.add(sec);
+                WidgetData.prefs(c).edit().putStringSet("ib_open_" + wid, open).apply();
+            }
+            Widgets.update(c, InboxWidget.class);
+            return;
+        }
+        if (op.equals("ibclear")) {   // Inbox: Clear all in a section, after a second tap (5.3)
+            int wid = num(i.getStringExtra("wid"));
+            String sec = i.getStringExtra("sec");
+            if (wid == -1 || sec == null) return;
+            android.content.SharedPreferences p = WidgetData.prefs(c);
+            boolean armed = sec.equals(p.getString("ib_arm_" + wid, "")) && System.currentTimeMillis() - p.getLong("ib_arm_at_" + wid, 0) < ARM_MS;
+            if (!armed) {
+                p.edit().putString("ib_arm_" + wid, sec).putLong("ib_arm_at_" + wid, System.currentTimeMillis()).apply();
+                Widgets.update(c, InboxWidget.class);
+                // Back to "Clear all" if there's no second tap.
+                final PendingResult pr = goAsync();
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                    try { Widgets.update(c, InboxWidget.class); } finally { pr.finish(); }
+                }, ARM_MS + 200);
+                return;
+            }
+            p.edit().remove("ib_arm_" + wid).remove("ib_arm_at_" + wid).apply();
+            if (!WidgetData.canSend(c)) {
+                Toast.makeText(c, "Open Tracker Widgets and paste the phone link first.", Toast.LENGTH_LONG).show();
+                Widgets.update(c, InboxWidget.class);
+                return;
+            }
+            int n = 0;
+            try {
+                org.json.JSONArray keys = new org.json.JSONArray(i.getStringExtra("keys"));
+                for (int j = 0; j < keys.length(); j++) {
+                    String key = keys.optString(j);
+                    if (key.isEmpty()) continue;
+                    Phone.send(c, new JSONObject().put("op", "sug").put("key", key).put("do", "skip"));
+                    n++;
+                }
+            } catch (Exception ignored) {}
+            Widgets.update(c, InboxWidget.class, MoneyWidget.class, FoodWidget.class);
+            Toast.makeText(c, "Cleared " + n, Toast.LENGTH_SHORT).show();
             return;
         }
         if (op.equals("scmode")) {   // Screen time ⇄ Battery

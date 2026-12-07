@@ -24,7 +24,7 @@ The widgets are only as fresh as the last time the Tracker was open; each one sa
 - **Money:** checking balance, this month's spending, recent entries; Spent / Received / Moved open the same form as the Tracker's.
 - **Today:** you and Miranda side by side: what's on now, what's next, and the rest of the day.
 - **School:** upcoming work with the Tracker's time-left chips and its status buttons (To do / Doing / Done; exams: Not started / Studying / Ready / Taken).
-- **Inbox:** what the Tracker found in email and texts, with Add (or which card paid) / Skip, and Quick add.
+- **Inbox:** what the Tracker found in email and texts, with Add (or which card paid) / Skip, grouped by section. Each section shows its 3 newest; the rest are behind "+ N more" (per widget). Each section header has **Clear all**: the first tap turns it red ("Clear N?"), a second tap within 4 s skips every item in that section (one `sug {key,do:"skip"}` per item).
 
 ## Texts (optional)
 With "Send my texts to the Tracker's Inbox" on and notification access granted, `TextListener` turns each incoming
