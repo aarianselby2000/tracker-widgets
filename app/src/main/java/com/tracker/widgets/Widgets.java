@@ -695,9 +695,8 @@ final class Widgets {
         for (int i = 0; all != null && i < all.length(); i++) { JSONArray r = all.optJSONArray(i); if (r != null && !gone.contains(r.optString(0))) n++; }
         v.setTextViewText(R.id.title_text, n > 0 ? "INBOX · " + n : "INBOX");
         // Sync here also has the Tracker check your email and texts (the old Update button, merged in 4.3).
-        Intent chk = new Intent(c, SyncActivity.class).putExtra("check", "inbox").setData(Uri.parse("tracker://check/inbox"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-        v.setOnClickPendingIntent(R.id.refresh, PendingIntent.getActivity(c, 7778, chk, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        // In the background since 5.6 (BgSyncWorker), nothing shows over the screen.
+        Pages.click(c, v, R.id.refresh, "op", "sync", "check", "inbox");
         return v;
     }
 
@@ -767,10 +766,9 @@ final class Widgets {
         return t > 0 && System.currentTimeMillis() - t < 30_000;
     }
 
-    /** ⟳ Sync: sends what's waiting, fetches the Tracker's latest and rereads the phone's data, right away (SyncActivity). */
+    /** ⟳ Sync: sends what's waiting, fetches the Tracker's latest and rereads the phone's data, in the background (BgSyncWorker, 5.6). */
     static void syncButton(Context c, RemoteViews v) {
-        Intent i = new Intent(c, SyncActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
-        v.setOnClickPendingIntent(R.id.refresh, PendingIntent.getActivity(c, 7777, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        Pages.click(c, v, R.id.refresh, "op", "sync");
     }
 
     /** The "as of" line (plus what's waiting) and the Sync button. Tapping the widget itself opens nothing. */

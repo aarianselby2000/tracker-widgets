@@ -22,6 +22,13 @@ public class ActionReceiver extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         String op = i.getStringExtra("op");
         if (op == null || op.equals("none")) return;
+        if (op.equals("sync")) {   // ⟳ Sync, in the background (5.6)
+            boolean inbox = "inbox".equals(i.getStringExtra("check"));
+            if (Widgets.syncing(c)) { Toast.makeText(c, "Already syncing", Toast.LENGTH_SHORT).show(); if (!inbox) return; }
+            BgSyncWorker.start(c, inbox);
+            Toast.makeText(c, inbox ? "Syncing and checking your email…" : "Syncing…", Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (op.equals("acct")) {   // Money: bring an account's card to the front
             int wid = num(i.getStringExtra("wid"));
             if (wid != -1) WidgetData.prefs(c).edit().putInt("money_front_" + wid, num(i.getStringExtra("to"))).apply();
