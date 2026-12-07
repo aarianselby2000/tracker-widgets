@@ -42,6 +42,7 @@ final class Phone {
             e.put("id", "ph" + Long.toString(now, 36) + Integer.toString(RND.nextInt(1 << 20), 36));
             e.put("ts", now);
             e.put("hm", new SimpleDateFormat("HH:mm", Locale.US).format(new Date(now)));
+            if ("sug".equals(e.optString("op"))) rememberSug(c, e.optString("key"), now);
             JSONArray box = outbox(c);
             box.put(e);
             save(c, box);
@@ -205,10 +206,35 @@ final class Phone {
         return m;
     }
 
-    /** Inbox suggestions already answered on the phone. */
+    /**
+     * Inbox suggestions already answered on the phone: the ones still waiting for the Tracker, plus every one
+     * answered in the last 3 days (5.5), so an item doesn't come back if a Tracker copy pushes an older list.
+     */
     static Set<String> pendingSugs(Context c) {
         Set<String> s = new HashSet<>();
         for (JSONObject e : pendingOf(c, "sug")) s.add(e.optString("key"));
+        JSONObject gone = sugsGone(c);
+        java.util.Iterator<String> k = gone.keys();
+        while (k.hasNext()) s.add(k.next());
         return s;
+    }
+
+    private static JSONObject sugsGone(Context c) {
+        try { return new JSONObject(WidgetData.prefs(c).getString("sug_gone", "{}")); } catch (Exception e) { return new JSONObject(); }
+    }
+
+    /** Remembers an answered suggestion for 3 days. */
+    private static void rememberSug(Context c, String key, long now) {
+        if (key == null || key.isEmpty()) return;
+        JSONObject gone = sugsGone(c), keep = new JSONObject();
+        try {
+            gone.put(key, now);
+            java.util.Iterator<String> k = gone.keys();
+            while (k.hasNext()) {
+                String x = k.next();
+                if (now - gone.optLong(x, 0) < 3 * 86400000L) keep.put(x, gone.optLong(x));
+            }
+        } catch (Exception ignored) {}
+        WidgetData.prefs(c).edit().putString("sug_gone", keep.toString()).apply();
     }
 }
