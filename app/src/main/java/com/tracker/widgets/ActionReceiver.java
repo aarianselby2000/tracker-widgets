@@ -82,7 +82,15 @@ public class ActionReceiver extends BroadcastReceiver {
             }
             int n = 0;
             try {
-                org.json.JSONArray keys = new org.json.JSONArray(i.getStringExtra("keys"));
+                org.json.JSONArray keys = new org.json.JSONArray();
+                if ("all".equals(sec)) {   // the header's Clear all (5.7): everything still waiting
+                    org.json.JSONArray all = WidgetData.w(c).optJSONArray("i");
+                    java.util.Set<String> gone = Phone.pendingSugs(c);
+                    for (int j = 0; all != null && j < all.length(); j++) {
+                        org.json.JSONArray r = all.optJSONArray(j);
+                        if (r != null && !gone.contains(r.optString(0))) keys.put(r.optString(0));
+                    }
+                } else keys = new org.json.JSONArray(i.getStringExtra("keys"));
                 for (int j = 0; j < keys.length(); j++) {
                     String key = keys.optString(j);
                     if (key.isEmpty()) continue;

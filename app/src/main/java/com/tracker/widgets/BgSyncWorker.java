@@ -70,7 +70,8 @@ public class BgSyncWorker extends Worker {
                 boolean need = inbox || waiting > 0 || System.currentTimeMillis() - Phone.updatedAt(c) > 20 * 60_000L;
                 if (!need) msg = "Synced ✓";
                 else if (!TrackerWeb.signedIn()) msg = "Sign in to Claude in Tracker Widgets so Sync can open the Tracker.";
-                else msg = runTracker(c, start, inbox ? 240_000 : 100_000);
+                // An Inbox check can wait up to 3 minutes for another open copy of the Tracker to finish its own check (Tracker v109).
+                else msg = runTracker(c, start, inbox ? 420_000 : 100_000);
             }
         } catch (Throwable t) {
             msg = "Couldn't sync (" + t.getClass().getSimpleName() + ")";

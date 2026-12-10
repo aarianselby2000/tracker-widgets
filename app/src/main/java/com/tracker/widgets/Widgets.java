@@ -694,6 +694,13 @@ final class Widgets {
         int n = 0;
         for (int i = 0; all != null && i < all.length(); i++) { JSONArray r = all.optJSONArray(i); if (r != null && !gone.contains(r.optString(0))) n++; }
         v.setTextViewText(R.id.title_text, n > 0 ? "INBOX · " + n : "INBOX");
+        // Clear all (5.7, my request): every waiting item, after a second tap within ActionReceiver.ARM_MS.
+        android.content.SharedPreferences p = WidgetData.prefs(c);
+        boolean armed = "all".equals(p.getString("ib_arm_" + wid, "")) && System.currentTimeMillis() - p.getLong("ib_arm_at_" + wid, 0) < ActionReceiver.ARM_MS;
+        v.setViewVisibility(R.id.ib_clear_all, n > 0 ? android.view.View.VISIBLE : android.view.View.GONE);
+        v.setTextViewText(R.id.ib_clear_all, armed ? "Clear " + n + "?" : "Clear all");
+        v.setTextColor(R.id.ib_clear_all, armed ? 0xFFE24B4A : MUTED);
+        Pages.click(c, v, R.id.ib_clear_all, "op", "ibclear", "sec", "all", "wid", String.valueOf(wid));
         // Sync here also has the Tracker check your email and texts (the old Update button, merged in 4.3).
         // In the background since 5.6 (BgSyncWorker), nothing shows over the screen.
         Pages.click(c, v, R.id.refresh, "op", "sync", "check", "inbox");
