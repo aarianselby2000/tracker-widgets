@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A widget drawn as one picture (5.8), a list over it that scrolls, and the spots that can be tapped. See ArtView. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/art_pic" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="yes" />
+    <FrameLayout android:id="@+id/art_list_box" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
+        <ListView android:id="@+id/art_list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:dividerHeight="0dp" android:scrollbars="none" android:listSelector="@android:color/transparent" android:cacheColorHint="#00000000" />
+        <TextView android:id="@+id/art_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/art_taps" android:layout_width="match_parent" android:layout_height="match_parent" />
+</FrameLayout>

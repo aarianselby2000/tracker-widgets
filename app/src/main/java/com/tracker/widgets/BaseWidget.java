@@ -20,6 +20,7 @@ public abstract class BaseWidget extends AppWidgetProvider {
 
     @Override
     public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+        Widgets.DRAW.execute(ArtView::forget);   // a restart or a new widget: Android has nothing to show yet, send everything
         Widgets.updateAll(c);
         schedule(c);
         tick(c);
@@ -28,6 +29,14 @@ public abstract class BaseWidget extends AppWidgetProvider {
 
     @Override
     public void onReceive(Context c, Intent i) {
+        try { handle(c, i); }
+        finally {   // keeps the app awake until the widgets are drawn (on their own thread)
+            PendingResult pr = goAsync();
+            if (pr != null) Widgets.DRAW.execute(pr::finish);
+        }
+    }
+
+    private void handle(Context c, Intent i) {
         super.onReceive(c, i);
         if (Widgets.ACTION_REFRESH.equals(i.getAction())) { WidgetData.prefs(c).edit().putBoolean("force_extras", true).apply(); Widgets.updateAll(c); refreshNow(c); }
         if (ACTION_TICK.equals(i.getAction())) Widgets.updateAll(c);   // moves Today's now line; no download
@@ -48,6 +57,12 @@ public abstract class BaseWidget extends AppWidgetProvider {
     @Override
     public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle o) {
         Widgets.updateAll(c);   // resized: redraw at the new size
+    }
+
+    @Override
+    public void onDeleted(Context c, int[] ids) {
+        Context a = c.getApplicationContext();
+        Widgets.DRAW.execute(() -> { for (int id : ids) ArtView.remove(a, id); });
     }
 
     static final String ACTION_TICK = "com.tracker.widgets.TICK";

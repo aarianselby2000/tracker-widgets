@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One spot on a widget's picture that can be tapped. ArtView sets the padding, which places it. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/tap_box" android:layout_width="match_parent" android:layout_height="match_parent">
+    <FrameLayout android:id="@+id/tap" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/tap" />
+</FrameLayout>

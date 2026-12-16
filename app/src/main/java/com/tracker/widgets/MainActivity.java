@@ -296,7 +296,7 @@ public class MainActivity extends Activity {
     /** One tile: key, name, color, icon, settings section on its page (0 = none), what the widget shows, its widget, and a second widget (or null). */
     private static final Object[][] TILES = {
             {"health", "Health", 0xFFEF6A6A, R.drawable.ic_health, R.id.sec_health,
-                    "Today's bars for calories, protein, carbs, fat, water and caffeine, what you ate with a score for each food, and your common foods to add again. Buttons for water, vitamins, creatine, Add food and 📷.\n\nSteps and active time aren't a widget: they go to the Tracker's Health section.", FoodWidget.class, null},
+                    "Today's bars for calories, protein, carbs, fat, water and caffeine, what you ate with a score for each food, and your common foods to add again. Buttons for water, vitamins, creatine (10 g and 5 g), Add food and 📷. It also asks about photos Claude is not sure of, and splits shared receipts.\n\nSteps and active time aren't a widget: they go to the Tracker's Health section.", FoodWidget.class, null},
             {"money", "Money", 0xFF55B981, R.drawable.ic_money, 0,
                     "Checking, savings and cash with their change since the 1st, your Mom and Dad cards, this month's spending against last month, and recent entries. Buttons for − Spent, ＋ Got and 📷.", MoneyWidget.class, null},
             {"school", "School", 0xFF6B9CEC, R.drawable.ic_school, 0,
@@ -304,7 +304,7 @@ public class MainActivity extends Activity {
             {"schedule", "Schedule", 0xFFE8BD34, R.drawable.ic_schedule, 0,
                     "You and Miranda's whole day side by side, 12a to 12a, with ‹ › for the rest of the week.\n\nSleep & Study is its own widget: last night and the week, study time by class, and the bed, wake and study buttons.", ScheduleWidget.class, SleepStudyWidget.class},
             {"inbox", "Inbox", 0xFF5BB3F0, R.drawable.ic_inbox, R.id.sec_inbox,
-                    "What the Tracker found in your email and texts, grouped by section, to add or skip with one tap. Sync on this widget also has the Tracker check for new ones.", InboxWidget.class, null},
+                    "What the Tracker found in your email and texts, grouped by section, to add, split or skip with one tap. Sync on this widget also has the Tracker check for new ones.", InboxWidget.class, null},
             {"screen", "Screen time", 0xFFA78BF0, R.drawable.ic_screen, R.id.sec_screen,
                     "Today's screen time against your limit, compared with yesterday, the last 7 days, and every app. 🔋 Battery flips it to battery use by app.", ScreenTimeWidget.class, null},
             {"weather", "Weather", 0xFF5BB3F0, R.drawable.ic_weather, R.id.sec_weather,
@@ -553,6 +553,8 @@ public class MainActivity extends Activity {
         }
         String wait = Phone.waitingNote(this);
         if (!wait.isEmpty()) conn += "\n" + wait;
+        String art = WidgetData.prefs(this).getString("art_err", "");   // why a widget shows its older look (5.8)
+        if (!art.isEmpty()) conn += "\nThe new look didn't draw (" + (art.length() > 160 ? art.substring(0, 160) + "…" : art) + ")";
         connText.setText(conn);
         connDot.setColorFilter(dot);
         // Home: one word for the connection, and three numbers.

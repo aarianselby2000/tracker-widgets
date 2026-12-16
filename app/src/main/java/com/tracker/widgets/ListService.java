@@ -23,7 +23,9 @@ import java.util.Set;
 public class ListService extends RemoteViewsService {
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
-        return new Factory(getApplicationContext(), intent.getStringExtra("kind"), intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 0));
+        int wid = intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 0);
+        if ("art".equals(intent.getStringExtra("kind"))) return new ArtView.Factory(getApplicationContext(), wid);   // the drawn widgets (5.8)
+        return new Factory(getApplicationContext(), intent.getStringExtra("kind"), wid);
     }
 
     static final Map<String, String> CAT = new HashMap<>();

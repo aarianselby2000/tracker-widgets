@@ -47,8 +47,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The forms the widgets open, styled like the Tracker: Add food (or a photo of food, a label or a receipt),
- * Add entry (Money's own fields, or a receipt photo) and Quick add (Inbox).
+ * The forms the widgets open, styled like the Tracker: Add food (or a photo of food, a label or a receipt, shared or not),
+ * an answer typed to a question about a photo, Add entry (Money's own fields, or a receipt photo) and Quick add (Inbox).
  */
 public class EntryActivity extends Activity {
     // The Tracker's dark theme.
@@ -74,6 +74,8 @@ public class EntryActivity extends Activity {
     private ImageView preview;
     private TextView photoMsg;
     private String pay = "Self";
+    private boolean shared;                 // "Shared meal": a receipt is asked about before anything is logged (5.8)
+    private final List<View> textOnly = new ArrayList<>(), photoOnly = new ArrayList<>();   // Add food: what shows without a photo, and with one
     private final List<View> manualOnly = new ArrayList<>();
     private EditText mainText;
 
@@ -97,6 +99,7 @@ public class EntryActivity extends Activity {
             String cf = b.getString("camFile");
             if (cf != null) camFile = new File(cf);
             pay = b.getString("pay", "Self");
+            shared = b.getBoolean("shared");
         }
         if (!WidgetData.canSend(this)) {
             header("SET UP FIRST", R.drawable.ic_inbox);
@@ -108,6 +111,7 @@ public class EntryActivity extends Activity {
         else if (mode.equals("quick")) quick();
         else if (mode.equals("study")) studyDone();
         else if (mode.equals("studystart")) studyStart();
+        else if (mode.equals("ask")) ask();
         else food();
         if (b == null && getIntent().getBooleanExtra("camera", false)) takePhoto();
         else if (photoB64 != null) showPhoto(null);
@@ -119,21 +123,58 @@ public class EntryActivity extends Activity {
         if (photoB64 != null && photoB64.length() < 400000) out.putString("photo", photoB64);
         if (camFile != null) out.putString("camFile", camFile.getAbsolutePath());
         out.putString("pay", pay);
+        out.putBoolean("shared", shared);
     }
 
     // ---------- Health: Add food ----------
 
     private void food() {
         header("ADD FOOD", R.drawable.ic_health);
-        mainText = field("What did you eat or drink? e.g. 2 eggs, toast, OJ", true);
-        hint("Logged at this time. The Tracker estimates calories and nutrients the next time it's open.");
+        mainText = field(FOOD_HINT, true);
+        textOnly.add(hint("Logged at this time. The Tracker estimates calories and nutrients the next time it's open."));
         photoSection("Or a photo of the food, a nutrition label or a receipt");
-        primary("Add", () -> {
+        foodGo = primary("Add", () -> {
             String s = mainText.getText().toString().trim();
             if (photoB64 != null) { sendPhoto(s); return; }
             if (s.isEmpty()) { mainText.setError("Type what you ate, or add a photo"); return; }
             send(new JSONObject().put("op", "food").put("text", cut(s, 300)), "Added. The Tracker estimates it when it next opens.");
         });
+    }
+
+    private static final String FOOD_HINT = "What did you eat or drink? e.g. 2 eggs, toast, OJ";
+    private TextView foodGo;
+
+    /** With a photo, Add food is: the photo, Shared meal, a note, and how it was paid. Without one, just what you ate. */
+    private void foodLayout() {
+        if (!mode.equals("food") || photoBox == null) return;
+        boolean photo = photoB64 != null;
+        for (View v : textOnly) v.setVisibility(photo ? View.GONE : View.VISIBLE);
+        photoBox.setVisibility(photo ? View.VISIBLE : View.GONE);
+        ViewGroup to = photo ? photoBox : box;
+        if (mainText.getParent() != to) {
+            ((ViewGroup) mainText.getParent()).removeView(mainText);
+            to.addView(mainText, photo ? photoBox.indexOfChild(sharedRow) + 1 : 1);   // under the switch, or under the title
+        }
+        mainText.setHint(photo ? "Add a note (optional), e.g. ate half" : FOOD_HINT);
+        mainText.setMinLines(photo ? 1 : 2);
+        foodGo.setText(photo ? "Send photo" : "Add");
+    }
+
+    // ---------- Health: an answer typed to a question about a photo ----------
+
+    private void ask() {
+        header("YOUR ANSWER", R.drawable.ic_health);
+        String id = getIntent().getStringExtra("ask"), q = getIntent().getStringExtra("q");
+        note(q == null || q.isEmpty() ? "What was it?" : q);
+        mainText = field("e.g. chicken, with extra sauce", true);
+        hint("The Tracker estimates it with your answer and logs it the next time it's open.");
+        primary("Save answer", () -> {
+            String s = mainText.getText().toString().trim();
+            if (s.isEmpty()) { mainText.setError("Type an answer first"); return; }
+            if (id == null || id.isEmpty()) { finish(); return; }
+            send(new JSONObject().put("op", "ask").put("ask", id).put("text", cut(s, 200)), "Saved. It's logged when the Tracker next opens.");
+        });
+        mainText.requestFocus();
     }
 
     // ---------- Schedule: studying (what you're working on, and the times when you stop) ----------
@@ -451,6 +492,8 @@ public class EntryActivity extends Activity {
         LinearLayout.LayoutParams rl = full();
         rl.topMargin = dp(6);
         box.addView(row, rl);
+        textOnly.add(l);
+        textOnly.add(row);
 
         photoBox = new LinearLayout(this);
         photoBox.setOrientation(LinearLayout.VERTICAL);
@@ -462,7 +505,7 @@ public class EntryActivity extends Activity {
         preview.setClipToOutline(true);
         frame.addView(preview, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)));
         TextView remove = chip("✕  Remove", false);
-        remove.setOnClickListener(v -> { photoB64 = null; photoBox.setVisibility(View.GONE); if (moneyRedraw != null) moneyRedraw.run(); if (mainText != null) mainText.setHint(mode.equals("food") ? "What did you eat or drink? e.g. 2 eggs, toast, OJ" : mainText.getHint()); });
+        remove.setOnClickListener(v -> { photoB64 = null; photoBox.setVisibility(View.GONE); if (moneyRedraw != null) moneyRedraw.run(); foodLayout(); });
         FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
         rp.setMargins(0, dp(8), dp(8), 0);
         frame.addView(remove, rp);
@@ -474,8 +517,9 @@ public class EntryActivity extends Activity {
         photoMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         photoBox.addView(photoMsg, full());
         if (mode.equals("food")) {
+            photoBox.addView(sharedRow = sharedRow());
             TextView pl = new TextView(this);
-            pl.setText("IF IT'S A RECEIPT, PAID WITH");
+            pl.setText("PAID WITH (FOR A RECEIPT)");
             pl.setTypeface(cond);
             pl.setTextColor(MUTED);
             pl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
@@ -487,6 +531,42 @@ public class EntryActivity extends Activity {
             drawPay();
         }
         box.addView(photoBox, full());
+    }
+
+    private View sharedRow;
+
+    /** The "Shared meal" switch: a receipt is then split on the Health widget before anything is logged. */
+    private View sharedRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(round(SUNK, LINE, 12));
+        row.setPadding(dp(14), dp(10), dp(12), dp(10));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        TextView a = new TextView(this), b = new TextView(this);
+        a.setText("Shared meal");
+        a.setTextColor(INK);
+        a.setTypeface(Typeface.DEFAULT_BOLD);
+        a.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        b.setText("Asks what was yours on the receipt before anything is logged");
+        b.setTextColor(MUTED);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        words.addView(a);
+        words.addView(b);
+        row.addView(words, weight(1, dp(10)));
+        android.widget.Switch s = new android.widget.Switch(this);
+        s.setChecked(shared);
+        s.setThumbTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{accent, 0xFFB7BFCA}));
+        s.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{withAlpha(accent, 0x88), 0xFF3A434F}));
+        s.setContentDescription("Shared meal");
+        s.setOnCheckedChangeListener((v, on) -> shared = on);
+        row.addView(s);
+        row.setOnClickListener(v -> s.toggle());
+        LinearLayout.LayoutParams lp = full();
+        lp.topMargin = dp(10);
+        row.setLayoutParams(lp);
+        return row;
     }
 
     private void drawPay() {
@@ -561,7 +641,7 @@ public class EntryActivity extends Activity {
         if (bm != null) preview.setImageBitmap(bm);
         photoMsg.setText(mode.equals("money") ? "Claude reads the total when the Tracker next opens, and adds it to Money with the card below."
                 : "Claude reads it when the Tracker next opens: food is estimated from the picture, a label's numbers are read, and a receipt's total goes to Money.");
-        if (mainText != null && mode.equals("food")) mainText.setHint("Note (optional): e.g. ate half, shared the fries");
+        foodLayout();
         if (moneyRedraw != null) moneyRedraw.run();
     }
 
@@ -609,8 +689,9 @@ public class EntryActivity extends Activity {
 
     private void sendPhoto(String note) {
         try {
-            send(new JSONObject().put("op", "photo").put("note", cut(note, 200)).put("pay", pay).put("img", photoB64),
-                    "Photo added. Claude reads it when the Tracker next opens.");
+            JSONObject e = new JSONObject().put("op", "photo").put("note", cut(note, 200)).put("pay", pay).put("img", photoB64);
+            if (shared && mode.equals("food")) e.put("shared", true);
+            send(e, shared && mode.equals("food") ? "Photo added. Once Claude reads it, say what was yours on the Health widget." : "Photo added. Claude reads it when the Tracker next opens.");
         } catch (Exception ignored) {}
     }
 
@@ -689,7 +770,7 @@ public class EntryActivity extends Activity {
         return t;
     }
 
-    private void hint(String s) {
+    private TextView hint(String s) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextColor(MUTED);
@@ -697,6 +778,7 @@ public class EntryActivity extends Activity {
         LinearLayout.LayoutParams lp = full();
         lp.topMargin = dp(6);
         box.addView(t, lp);
+        return t;
     }
 
     private void note(String s) {
@@ -742,7 +824,7 @@ public class EntryActivity extends Activity {
         return b;
     }
 
-    private void primary(String text, Go go) {
+    private TextView primary(String text, Go go) {
         TextView b = new TextView(this);
         b.setText(text);
         b.setGravity(Gravity.CENTER);
@@ -756,6 +838,7 @@ public class EntryActivity extends Activity {
         LinearLayout.LayoutParams lp = full();
         lp.topMargin = dp(18);
         box.addView(b, lp);
+        return b;
     }
 
     private GradientDrawable round(int fill, int stroke, int radius) {

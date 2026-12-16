@@ -3,11 +3,14 @@ package com.tracker.widgets;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Widget buttons: water, supplements, an assignment's status, and Add/Skip on an Inbox suggestion. */
+/** Widget buttons: water, supplements, answers to Health's questions, Add/Skip/Split on an Inbox suggestion, and what a widget shows. */
 public class ActionReceiver extends BroadcastReceiver {
     static final String ACT = "com.tracker.widgets.ACT";
     static final String ACT_LIST = "com.tracker.widgets.ACT_LIST";
@@ -18,22 +21,38 @@ public class ActionReceiver extends BroadcastReceiver {
         try { return Integer.parseInt(s); } catch (Exception e) { return -1; }
     }
 
+    private static void say(Context c, String msg) {
+        new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(c, msg, msg.length() > 40 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show());
+    }
+
     @Override
     public void onReceive(Context c, Intent i) {
         String op = i.getStringExtra("op");
         if (op == null || op.equals("none")) return;
+        // On the drawing thread, one tap after another; the app stays awake until the widget is drawn again.
+        final PendingResult pr = goAsync();
+        final Context a = c.getApplicationContext() == null ? c : c.getApplicationContext();
+        Widgets.DRAW.execute(() -> {
+            boolean later = false;
+            try { later = handle(a, i, op, pr); } catch (Throwable t) { android.util.Log.w("TrackerWidgets", op, t); }
+            if (!later && pr != null) pr.finish();
+        });
+    }
+
+    /** Does what a button says. True when it finishes pr itself, later. */
+    private static boolean handle(Context c, Intent i, String op, PendingResult pr) {
         if (op.equals("sync")) {   // ⟳ Sync, in the background (5.6)
             boolean inbox = "inbox".equals(i.getStringExtra("check"));
-            if (Widgets.syncing(c)) { Toast.makeText(c, "Already syncing", Toast.LENGTH_SHORT).show(); if (!inbox) return; }
+            if (Widgets.syncing(c)) { say(c, "Already syncing"); if (!inbox) return false; }
+            say(c, inbox ? "Syncing and checking your email…" : "Syncing…");
             BgSyncWorker.start(c, inbox);
-            Toast.makeText(c, inbox ? "Syncing and checking your email…" : "Syncing…", Toast.LENGTH_SHORT).show();
-            return;
+            return false;
         }
         if (op.equals("acct")) {   // Money: bring an account's card to the front
             int wid = num(i.getStringExtra("wid"));
             if (wid != -1) WidgetData.prefs(c).edit().putInt("money_front_" + wid, num(i.getStringExtra("to"))).apply();
             Widgets.update(c, MoneyWidget.class);
-            return;
+            return false;
         }
         if (op.equals("stepday") || op.equals("steppage")) {   // Steps: which day shows big, which week the strip shows
             int wid = num(i.getStringExtra("wid"));
@@ -45,7 +64,7 @@ public class ActionReceiver extends BroadcastReceiver {
                 ed.apply();
             }
             Widgets.update(c, StepsWidget.class);
-            return;
+            return false;
         }
         if (op.equals("ibmore")) {   // Inbox: open or close the rest of a section (5.3)
             int wid = num(i.getStringExtra("wid"));
@@ -56,29 +75,29 @@ public class ActionReceiver extends BroadcastReceiver {
                 WidgetData.prefs(c).edit().putStringSet("ib_open_" + wid, open).apply();
             }
             Widgets.update(c, InboxWidget.class);
-            return;
+            return false;
         }
         if (op.equals("ibclear")) {   // Inbox: Clear all in a section, after a second tap (5.3)
             int wid = num(i.getStringExtra("wid"));
             String sec = i.getStringExtra("sec");
-            if (wid == -1 || sec == null) return;
+            if (wid == -1 || sec == null) return false;
             android.content.SharedPreferences p = WidgetData.prefs(c);
             boolean armed = sec.equals(p.getString("ib_arm_" + wid, "")) && System.currentTimeMillis() - p.getLong("ib_arm_at_" + wid, 0) < ARM_MS;
             if (!armed) {
                 p.edit().putString("ib_arm_" + wid, sec).putLong("ib_arm_at_" + wid, System.currentTimeMillis()).apply();
                 Widgets.update(c, InboxWidget.class);
                 // Back to "Clear all" if there's no second tap.
-                final PendingResult pr = goAsync();
-                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                    try { Widgets.update(c, InboxWidget.class); } finally { pr.finish(); }
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    Widgets.update(c, InboxWidget.class);
+                    if (pr != null) Widgets.DRAW.execute(pr::finish);
                 }, ARM_MS + 200);
-                return;
+                return true;
             }
             p.edit().remove("ib_arm_" + wid).remove("ib_arm_at_" + wid).apply();
             if (!WidgetData.canSend(c)) {
-                Toast.makeText(c, "Open Tracker Widgets and paste the phone link first.", Toast.LENGTH_LONG).show();
+                say(c, "Open Tracker Widgets and paste the phone link first.");
                 Widgets.update(c, InboxWidget.class);
-                return;
+                return false;
             }
             int n = 0;
             try {
@@ -99,14 +118,47 @@ public class ActionReceiver extends BroadcastReceiver {
                 }
             } catch (Exception ignored) {}
             Widgets.update(c, InboxWidget.class, MoneyWidget.class, FoodWidget.class);
-            Toast.makeText(c, "Cleared " + n, Toast.LENGTH_SHORT).show();
-            return;
+            say(c, "Cleared " + n);
+            return false;
+        }
+        if (op.equals("askset")) {   // Health: whose an item on a shared receipt was, or which of two foods it was (5.8). Nothing is sent yet.
+            String ask = i.getStringExtra("ask");
+            int line = num(i.getStringExtra("i")), lines = num(i.getStringExtra("n"));
+            if (ask == null || line < 0 || lines <= line) return false;
+            try {
+                JSONObject all = ArtData.json(WidgetData.prefs(c), "ask_ui"), mine = all.optJSONObject(ask);
+                if (mine == null) mine = new JSONObject();
+                if (i.hasExtra("v")) mine.put("sh", shares(mine.optJSONArray("sh"), lines).put(line, Double.parseDouble(i.getStringExtra("v"))));
+                if (i.hasExtra("pk")) mine.put("pk", (mine.optJSONObject("pk") == null ? new JSONObject() : mine.optJSONObject("pk")).put(String.valueOf(line), num(i.getStringExtra("pk"))));
+                JSONObject keep = new JSONObject();   // only the questions still there
+                for (java.util.Iterator<String> it = all.keys(); it.hasNext(); ) { String k = it.next(); if (find(c, k) != null) keep.put(k, all.opt(k)); }
+                WidgetData.prefs(c).edit().putString("ask_ui", keep.put(ask, mine).toString()).apply();
+            } catch (Exception ignored) {}
+            Widgets.update(c, FoodWidget.class);
+            return false;
+        }
+        if (op.equals("ibsplit")) {   // Inbox: open or close a receipt's lines, or say whose one was (5.8). Nothing is sent yet.
+            int wid = num(i.getStringExtra("wid"));
+            String key = i.getStringExtra("key");
+            if (wid == -1 || key == null) return false;
+            try {
+                JSONObject all = ArtData.json(WidgetData.prefs(c), "ib_split_" + wid);
+                if ("0".equals(i.getStringExtra("on"))) all.remove(key);
+                else {
+                    JSONObject one = all.optJSONObject(key) == null ? new JSONObject() : all.optJSONObject(key);
+                    if (i.hasExtra("v")) one.put(String.valueOf(num(i.getStringExtra("i"))), Double.parseDouble(i.getStringExtra("v")));
+                    all.put(key, one);
+                }
+                WidgetData.prefs(c).edit().putString("ib_split_" + wid, all.toString()).apply();
+            } catch (Exception ignored) {}
+            Widgets.update(c, InboxWidget.class);
+            return false;
         }
         if (op.equals("scmode")) {   // Screen time ⇄ Battery
             int wid = num(i.getStringExtra("wid"));
             if (wid != -1) WidgetData.prefs(c).edit().putString("sc_mode_" + wid, i.getStringExtra("to")).apply();
             Widgets.update(c, ScreenTimeWidget.class);
-            return;
+            return false;
         }
         if (op.equals("calday") || op.equals("calmon")) {   // Calendar: a day's events (empty = back to coming up), or ‹ › months
             int wid = num(i.getStringExtra("wid"));
@@ -121,20 +173,20 @@ public class ActionReceiver extends BroadcastReceiver {
                         new androidx.work.OneTimeWorkRequest.Builder(CalResetWorker.class).setInitialDelay(Extras.CAL_IDLE + 2000, java.util.concurrent.TimeUnit.MILLISECONDS).build());
             }
             Widgets.update(c, CalendarWidget.class);
-            return;
+            return false;
         }
         if (op.equals("day") || op.equals("page")) {   // which day or tab a widget shows: nothing to send
             int wid = num(i.getStringExtra("wid")), to = num(i.getStringExtra("to"));
-            if (wid == -1) return;
+            if (wid == -1) return false;
             if (op.equals("day")) WidgetData.prefs(c).edit().putInt("sched_day_" + wid, to)
                     .putString("sched_day_on_" + wid, java.time.LocalDate.now().toString()).apply();
             else WidgetData.prefs(c).edit().putInt("page_" + i.getStringExtra("section") + "_" + wid, to).apply();
             Widgets.updateOf(c, wid);
-            return;
+            return false;
         }
         if (!WidgetData.canSend(c)) {
-            Toast.makeText(c, "Open Tracker Widgets and paste the phone link first.", Toast.LENGTH_LONG).show();
-            return;
+            say(c, "Open Tracker Widgets and paste the phone link first.");
+            return false;
         }
         try {
             JSONObject e = new JSONObject().put("op", op);
@@ -146,12 +198,12 @@ public class ActionReceiver extends BroadcastReceiver {
                     msg = "+" + Widgets.fmt(oz) + " oz water";
                     break;
                 }
-                case "supps": {   // which: "vit" (morning vitamins) or "cr" (creatine at night); none = both
+                case "supps": {   // which: "vit" (morning vitamins), "cr" (10 g of creatine) or "cr5" (5 g); none = both
                     boolean on = !"false".equals(i.getStringExtra("on"));
                     String which = i.getStringExtra("which");
                     e.put("on", on);
-                    if ("vit".equals(which) || "cr".equals(which) || "cr15".equals(which)) e.put("which", which);
-                    String what = "vit".equals(which) ? "Vitamins" : "cr".equals(which) ? "Creatine" : "cr15".equals(which) ? "Creatine 15 g (makes up last night)" : "Supplements";
+                    if ("vit".equals(which) || "cr".equals(which) || "cr5".equals(which) || "cr15".equals(which)) e.put("which", which);
+                    String what = "vit".equals(which) ? "Vitamins" : "cr".equals(which) ? "Creatine 10 g" : "cr5".equals(which) ? "Creatine 5 g" : "cr15".equals(which) ? "Creatine 15 g (makes up last night)" : "Supplements";
                     msg = what + (on ? " checked" : " unchecked");
                     break;
                 }
@@ -167,7 +219,7 @@ public class ActionReceiver extends BroadcastReceiver {
                     break;
                 case "food": {   // ＋ on a food in the Health widget: the Tracker logs the same food again with the numbers it was logged with
                     String name = i.getStringExtra("again");
-                    if (name == null || name.isEmpty()) return;
+                    if (name == null || name.isEmpty()) return false;
                     e.put("text", name).put("again", name);
                     for (String key : new String[]{"kcal", "p", "c", "f"}) {
                         try { e.put(key, Double.parseDouble(i.getStringExtra(key))); } catch (Exception ignored) {}
@@ -183,22 +235,63 @@ public class ActionReceiver extends BroadcastReceiver {
                     String what = i.getStringExtra("do"), card = i.getStringExtra("card");
                     e.put("key", i.getStringExtra("key")).put("do", what);
                     if (card != null && !card.isEmpty()) e.put("card", card);
+                    if (i.hasExtra("shares")) e.put("shares", new JSONArray(i.getStringExtra("shares")));   // a receipt split on the widget (5.8)
+                    int wid = num(i.getStringExtra("wid"));
+                    JSONObject sp = ArtData.json(WidgetData.prefs(c), "ib_split_" + wid);
+                    if (sp.remove(i.getStringExtra("key")) != null) WidgetData.prefs(c).edit().putString("ib_split_" + wid, sp.toString()).apply();
                     msg = "skip".equals(what) ? "Skipped" : "Adding: " + i.getStringExtra("label");
                     break;
                 }
+                case "ask": {   // a food question, or whose each item on a shared receipt was (5.8)
+                    String ask = i.getStringExtra("ask");
+                    if (ask == null || ask.isEmpty()) return false;
+                    JSONObject all = ArtData.json(WidgetData.prefs(c), "ask_ui"), mine = all.optJSONObject(ask);
+                    e.put("ask", ask);
+                    if (i.hasExtra("drop")) { e.put("drop", true); msg = "Not logging it"; }
+                    else if (i.hasExtra("guess")) { e.put("guess", true); msg = "Using the best guess"; }
+                    else if (i.hasExtra("pick")) { e.put("pick", num(i.getStringExtra("pick"))); msg = "Saved. It's logged when the Tracker syncs"; }
+                    else if (i.hasExtra("send")) {
+                        JSONObject q = find(c, ask);
+                        int lines = q == null || q.optJSONArray("i") == null ? 0 : q.optJSONArray("i").length();
+                        if (lines > 0) e.put("shares", shares(mine == null ? null : mine.optJSONArray("sh"), lines));
+                        if (mine != null && mine.optJSONObject("pk") != null) e.put("picks", mine.optJSONObject("pk"));
+                        if (q != null && !q.optString("w").isEmpty()) e.put("who", q.optString("w"));
+                        e.put("pay", i.getStringExtra("pay") == null ? "skip" : i.getStringExtra("pay"));
+                        msg = "Saved. Your part is logged when the Tracker syncs";
+                    } else return false;
+                    all.remove(ask);
+                    WidgetData.prefs(c).edit().putString("ask_ui", all.toString()).apply();
+                    break;
+                }
                 default:
-                    return;
+                    return false;
             }
             Phone.send(c, e);
             // Redraw only the widget the entry shows up in (a full redraw also rescans screen time and the calendar).
             switch (op) {
-                case "water": case "supps": case "food": Widgets.update(c, FoodWidget.class); break;
+                case "water": case "supps": case "food": case "ask": Widgets.update(c, FoodWidget.class); break;
                 case "sleep": case "study": Widgets.update(c, ScheduleWidget.class, SleepStudyWidget.class); break;
                 case "prog": Widgets.update(c, DeadlinesWidget.class); break;
                 case "sug": Widgets.update(c, InboxWidget.class, MoneyWidget.class, FoodWidget.class); break;
                 default: Widgets.update(c);
             }
-            if (msg != null) Toast.makeText(c, msg, Toast.LENGTH_SHORT).show();
+            if (msg != null) say(c, msg);
         } catch (Exception ignored) {}
+        return false;
+    }
+
+    /** A question or shared receipt from the Tracker's widget data. */
+    private static JSONObject find(Context c, String ask) {
+        JSONObject h = WidgetData.w(c).optJSONObject("h");
+        JSONArray a = h == null ? null : h.optJSONArray("asks");
+        for (int n = 0; a != null && n < a.length(); n++) if (a.optJSONObject(n) != null && ask.equals(a.optJSONObject(n).optString("id"))) return a.optJSONObject(n);
+        return null;
+    }
+
+    /** How much of each line is mine: what was tapped, and all of it for the rest. */
+    static JSONArray shares(JSONArray set, int lines) throws org.json.JSONException {
+        JSONArray o = new JSONArray();
+        for (int n = 0; n < lines; n++) o.put(set == null || set.isNull(n) ? 1 : set.optDouble(n, 1));
+        return o;
     }
 }

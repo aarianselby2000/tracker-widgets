@@ -39,13 +39,13 @@ public class BgSyncWorker extends Worker {
             try { Phone.send(c, new org.json.JSONObject().put("op", "check").put("what", "inbox")); } catch (Exception ignored) {}
         }
         WidgetData.prefs(c).edit().putLong("syncing_at", System.currentTimeMillis()).apply();
-        Widgets.updateAll(c);
         OneTimeWorkRequest.Builder b = new OneTimeWorkRequest.Builder(BgSyncWorker.class)
                 .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setInputData(new Data.Builder().putBoolean("inbox", inbox).build());
         if (Build.VERSION.SDK_INT >= 31) b.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST);
         // A second tap while one is running doesn't start another (an Inbox check request was already queued above).
         WorkManager.getInstance(c).enqueueUniqueWork("tracker-sync", ExistingWorkPolicy.KEEP, b.build());
+        Widgets.updateAll(c);   // the headers say "Syncing…" meanwhile
     }
 
     @NonNull

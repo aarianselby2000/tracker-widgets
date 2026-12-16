@@ -10,12 +10,13 @@ android {
         applicationId 'com.tracker.widgets'
         minSdk 28
         targetSdk 35
-        versionCode 48
-        versionName '5.7'
+        versionCode 49
+        versionName '5.8'
         // owner/repo whose GitHub releases hold new versions (see Updater.java)
         buildConfigField 'String', 'UPDATE_REPO', '"' + (project.findProperty('updateRepo') ?: 'aarianselby2000/tracker-widgets') + '"'
     }
     buildFeatures { buildConfig true }
+    testOptions { unitTests { includeAndroidResources = true; all { systemProperty 'art.data', (project.findProperty('artData') ?: ''); systemProperty 'art.out', (project.findProperty('artOut') ?: ''); systemProperty 'art.widget', (project.findProperty('artWidget') ?: ''); maxHeapSize '2g' } } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -28,4 +29,9 @@ dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.health.connect:connect-client:1.1.0-beta01'
     implementation 'com.google.guava:guava:33.3.1-android'   // Health Connect brings an empty ListenableFuture that WorkManager needs for real
+    // The widgets' pictures (Art.java): a small script engine that lays them out, and an SVG renderer that draws them
+    implementation 'org.mozilla:rhino:1.8.0'
+    implementation 'com.caverock:androidsvg-aar:1.4'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
 }

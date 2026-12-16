@@ -53,12 +53,33 @@ final class Widgets {
     /** Redraws the placed widgets of these kinds (all kinds when none are given). Each kind skipped saves its work:
      *  screen time scans the whole day's app events and the calendar queries the phone, so a tap redraws only what it changed. */
     static void update(Context c, Class<?>... only) {
+        Context a = c.getApplicationContext() == null ? c : c.getApplicationContext();
+        if (Thread.currentThread() == drawer) { draw(a, only); return; }
+        java.util.concurrent.Future<?> f = DRAW.submit(() -> {
+            try { draw(a, only); } catch (Throwable t) { android.util.Log.w("TrackerWidgets", "update", t); }
+        });
+        // A background worker waits for it (Android may stop the app once the worker is done); the main thread never does.
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper())
+            try { f.get(60, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ignored) {}
+    }
+
+    private static volatile Thread drawer;
+    /** Widgets are drawn one at a time on their own thread: a drawn widget (5.8) takes a moment, too long for the main thread. */
+    static final java.util.concurrent.ExecutorService DRAW = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(null, r, "widget-draw", 8 << 20);
+        drawer = t;
+        return t;
+    });
+
+    /** Each kind is drawn as a picture (ArtView); the older layouts below are there for when that fails or doesn't fit. */
+    private static void draw(Context c, Class<?>... only) {
         java.util.Set<Class<?>> on = new java.util.HashSet<>(Arrays.asList(only));
         boolean all = on.isEmpty();
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         Map<String, String> d = WidgetData.load(c);
         JSONObject w = WidgetData.w(c);
         if (all || on.contains(FoodWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, FoodWidget.class))) {
+            if (ArtView.show(c, m, "health", id)) continue;
             m.updateAppWidget(id, food(c, d, w, id));
             String fs = foodSig(c, w, id), fk = "food_sig_" + id;   // reload the list only when it changed (keeps your scroll place)
             if (!fs.equals(WidgetData.prefs(c).getString(fk, ""))) {
@@ -67,6 +88,7 @@ final class Widgets {
             }
         }
         if (all || on.contains(MoneyWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, MoneyWidget.class))) {
+            if (ArtView.show(c, m, "money", id)) continue;
             m.updateAppWidget(id, money(c, d, w, id));
             // Reload the cards only when what they show changed: a reload mid-swipe can jump or scatter the stack.
             String sig = moneySig(c, w, id), key = "acct_sig_" + id;
@@ -76,12 +98,15 @@ final class Widgets {
             }
         }
         if (all || on.contains(ScheduleWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, ScheduleWidget.class))) {
+            if (ArtView.show(c, m, "schedule", id)) continue;
             m.updateAppWidget(id, schedule(c, d, w, id));
         }
         if (all || on.contains(SleepStudyWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, SleepStudyWidget.class))) {
+            if (ArtView.show(c, m, "sleep", id)) continue;
             m.updateAppWidget(id, sleepStudy(c, d, w, id));
         }
         if (all || on.contains(DeadlinesWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, DeadlinesWidget.class))) {
+            if (ArtView.show(c, m, "school", id)) continue;
             m.updateAppWidget(id, school(c, d, id));
             String ds = Integer.toHexString((String.valueOf(WidgetData.w(c).optJSONArray("a")) + "|" + scale(c, id)).hashCode()), dk = "due_sig_" + id;
             if (!ds.equals(WidgetData.prefs(c).getString(dk, ""))) {   // reload the list only when it changed (keeps your scroll place)
@@ -89,8 +114,10 @@ final class Widgets {
                 m.notifyAppWidgetViewDataChanged(id, R.id.due_list);
             }
         }
-        if (all || on.contains(WeatherWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, WeatherWidget.class))) m.updateAppWidget(id, Extras.weather(c, id));
+        if (all || on.contains(WeatherWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, WeatherWidget.class)))
+            if (!ArtView.show(c, m, "weather", id)) m.updateAppWidget(id, Extras.weather(c, id));
         if (all || on.contains(ScreenTimeWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, ScreenTimeWidget.class))) {
+            if (ArtView.show(c, m, "screen", id)) continue;
             m.updateAppWidget(id, Extras.screen(c, id));
             String ss = Integer.toHexString((WidgetData.prefs(c).getString("sc_rows_" + id, "") + "|" + scale(c, id)).hashCode()), sk = "sc_sig_" + id;
             if (!ss.equals(WidgetData.prefs(c).getString(sk, ""))) {   // reload the app list only when it changed (keeps your scroll place)
@@ -99,6 +126,7 @@ final class Widgets {
             }
         }
         if (all || on.contains(CalendarWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, CalendarWidget.class))) {
+            if (ArtView.show(c, m, "calendar", id)) continue;
             m.updateAppWidget(id, Extras.calendar(c, id));
             String cs = Integer.toHexString((WidgetData.prefs(c).getString("cal_rows_" + id, "") + "|" + scale(c, id)).hashCode()), ck = "cal_sig_" + id;
             if (!cs.equals(WidgetData.prefs(c).getString(ck, ""))) {   // reload the list only when it changed (keeps your scroll place)
@@ -108,6 +136,7 @@ final class Widgets {
         }
         if (all || on.contains(StepsWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, StepsWidget.class))) m.updateAppWidget(id, Extras.steps(c, id));
         if (all || on.contains(InboxWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, InboxWidget.class))) {
+            if (ArtView.show(c, m, "inbox", id)) continue;
             m.updateAppWidget(id, inbox(c, d, id));
             m.notifyAppWidgetViewDataChanged(id, R.id.inbox_list);
         }

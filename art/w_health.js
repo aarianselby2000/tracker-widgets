@@ -1,0 +1,163 @@
+/* Health: the food bars, water, today's food, the streaks (vitamins; creatine, with brain and body under it), and what a photo still asks. */
+var TIERS = [[500, 13], [365, 12], [200, 11], [150, 10], [100, 9], [60, 8], [45, 7], [30, 6], [21, 5], [14, 4], [7, 3], [3, 2], [1, 1]];
+const tierOf = n => { for (let i = 0; i < TIERS.length; i++) if (n >= TIERS[i][0]) return TIERS[i][1]; return 0; };
+const VITIC = on => CK.vit(on);
+
+/** One food bar from the Tracker: label and amount over the drawing. b = [fill, bad, good, part, part's stage, plenty, goal]. */
+function foodBar(x, y, w, k, label, val, b) {
+  const s = 24 / 34, BW = w / s, st = { b: b[1], g: b[2], share: b[3], so: b[4], cb: k === "carbs" ? b[1] : 0, fo: k === "fat" ? b[1] : 0, plenty: !!b[5] }; if (k === "carbs" || k === "fat") st.b = 0;
+  const X = Math.max(0, Math.min(1, b[0])) * BW, c = b[1] ? ["#ffb35a", "#ff9a3c", "#ff7a3c", "#ff5a3c", "#ff3c3c"][Math.min(4, b[1] - 1)] : b[2] || b[5] ? "#7fe0a0" : SOFT;
+  const tg = b[6] > 0 && b[6] < .985 ? ln(b[6] * BW, 4, b[6] * BW, 30, "#e6ebf0", 1.6, ' stroke-dasharray="3 2.4" opacity=".8"') : "";
+  return tx(x, y + 12.5, label, { s: 14, w: 700 }) + tx(x + w, y + 12.5, val, { s: 13.5, a: "end", c: c }) + at('<svg viewBox="-4 0 ' + n1(BW + 8) + ' 34">' + HXB[k](BW, X, st).replace(/<path class="hb-up"[^>]* 8 q-3 -4 0 -8[^>]*\/>/g, "") + tg + "</svg>", x - 2.8, y + 16, w + 5.6, 24);
+}
+/** A water bottle filled to frac (the Tracker's bottle). */
+function bottle(x, y, w, frac) {
+  const f = Math.max(0, Math.min(1, frac)), top = 16, h = 74, Y = top + h * (1 - f), a = grad("h", [[0, "#1a222c"], [.35, "#0c1117"], [1, "#141b23"]]), b = grad("v", [[0, "#b9ecff"], [1, "#3fa9f0"]]), id = "b" + (++UID);
+  return at('<svg viewBox="0 0 40 92">' + a.d + b.d + '<defs><clipPath id="' + id + '"><rect x="4" y="16" width="32" height="74" rx="8"/></clipPath></defs>' + rr(12, 3, 16, 10, 3, "#79b8d9") + rr(4, top, 32, h, 8, a.u, ' stroke="#62b9ea" stroke-opacity=".65" stroke-width="1.6"') +
+    (f > 0 ? '<g clip-path="url(#' + id + ')">' + rr(4, f < 1 ? Y + 2 : Y, 32, top + h - Y, 0, b.u) + (f < 1 ? pa("M-32 " + n1(Y + 2) + " q8 -4 16 0 t16 0 t16 0 t16 0 t16 0 v4 h-80z", "#d8f5ff", null, 0, ' opacity=".9"') : "") + ci(14, 84, 1.6, "#ffffff", ' opacity=".75"') + ci(25, 86, 1.2, "#ffffff", ' opacity=".75"') + "</g>" : "") +
+    rr(8, 22, 3, 58, 1.5, "#ffffff", ' opacity=".22"') + ln(4, 53, 12, 53, "#ffffff", 1, ' opacity=".35"') + "</svg>", x, y, w, w * 2.3);
+}
+function waterPanel(x, y, w, h, oz, goal, size, flat) {
+  const n = Math.max(1, Math.ceil(goal / size)), have = Math.max(n, Math.min(6, Math.ceil(oz / size))), per = flat ? have : have === 4 ? 2 : Math.min(have, 3), lines = Math.ceil(have / per), bw = flat ? Math.min(19, (w - 72) / have) : Math.min(27, (w - 8) / per - 1, (h - 58 - 4 * (lines - 1)) / lines / 2.3), bh = bw * 2.3;
+  let s = rr(x + .5, y + .5, w - 1, h - 1, 12, "rgba(79,184,240,.1)", ' stroke="#4fb8f0" stroke-opacity=".3"');
+  const hh = bh * lines + 4 * (lines - 1), Y = flat ? y + (h - bh) / 2 : y + (h - hh - 46) / 2;
+  for (let i = 0; i < have; i++) { const r = Math.floor(i / per), c = Math.min(per, have - r * per); s += bottle(flat ? x + 7 + i * (bw + 1) : x + (w - c * bw - (c - 1)) / 2 + (i - r * per) * (bw + 1), Y + r * (bh + 4), bw, (oz - i * size) / size); }
+  if (flat) { const X = x + 7 + have * (bw + 1) + 6; return s + tx(X, y + h / 2 + 2, fmt(oz), { s: 19, w: 700, c: "#8fd6ff" }) + tx(X, y + h / 2 + 15, "of " + fmt(goal) + " oz", { s: 11.5, c: "#b4d6ea", m: x + w - X - 3 }); }
+  return s + tx(x + w / 2, Y + hh + 29, fmt(oz), { s: 24, w: 700, a: "middle", c: "#8fd6ff" }) + tx(x + w / 2, Y + hh + 44, "of " + fmt(goal) + " oz", { s: 13, a: "middle", c: "#b4d6ea" });
+}
+const scoreCol = s => s >= 4 ? "#6fd39b" : s >= 1 ? "#46c79a" : s === 0 ? GREY : s >= -2 ? "#F0A040" : s >= -4 ? "#F0835C" : "#F07070";
+const SCORE = { 7: "crown", 6: "star", 5: "star", 4: "flower", 3: "flower", 2: "plant", 1: "sprout", "-1": "wilt", "-2": "wilt", "-3": "warn", "-4": "warn", "-5": "warn", "-6": "fire", "-7": "skull" };
+const FOODPIC = { sat: "f", fat: "f" };
+/** A food: {name, kcal, at, p, c, f, serving, score, mk, n, wait}. Returns the row (47 high). */
+function foodRow(x) {
+  const g = grad("h", [[0, "#ff9f57", .17], [1, "#ffffff", .06]]), mk = /^n-/.test(x.mk || "") ? "mix" : FOODPIC[x.mk] || x.mk; let s = g.d + rr(0, 0, IN, 47, 11, g.u), R = IN - 5;
+  s += at(MK[mk] || MK.mix, 10, 10, 27, 27);
+  if (!x.wait) { s += rr(R - 34, 5, 34, 37, 10, alpha(A, .18)) + PLUS(R - 17, 23.5, 6.5, A); hit(R - 38, 0, 43, 47, { op: "food", again: x.name, kcal: x.kcal, p: x.p, c: x.c, f: x.f }, "Add " + x.name + " again"); }
+  R -= x.wait ? 2 : 40;
+  if (x.kcal >= 0) { const t = fmt(x.kcal); s += tx(R, 30, t, { s: 17, w: 700, c: "#ffb37a", a: "end" }); R -= tw(t, 17, 700, F) + 7; }
+  if (x.score != null) { const t = (x.score > 0 ? "+" : x.score < 0 ? "−" : "") + Math.abs(x.score), i = SCORE[x.score], w = tw(t, 13, 700, F) + (i ? 15 : 0) + 11, c = scoreCol(x.score);
+    s += rr(R - w, 13, w, 21, 7, alpha(c, .2)) + (i ? at('<svg viewBox="0 0 16 16">' + RIC[i] + "</svg>", R - w + 5, 17, 13, 13, { c: c }) : "") + tx(R - 6, 28, t, { s: 13, w: 700, c: c, a: "end" }); R -= w + 6; }
+  const m = R - 46; s += tx(45, 20, x.name, { s: 14, w: 700, m: m });
+  let X = 45; const put = (t, o) => { if (X + tw(t, o.s, o.w || 400, F) > 45 + m) return; s += tx(X, 37, t, o); X += tw(t, o.s, o.w || 400, F) + 6; };
+  if (x.sub) put(fit(x.sub, m, 12.2), { s: 12.2, c: SOFT });
+  if (x.p >= 0) { put("P " + fmt(x.p), { s: 12.2, w: 700, c: "#6B9CEC" }); put("C " + fmt(x.c), { s: 12.2, w: 700, c: "#E8BD34" }); put("F " + fmt(x.f), { s: 12.2, w: 700, c: "#EE77AE" }); }
+  return s;
+}
+/** A streak on its fire: icon, days, what it's for. Tapping checks it off for today. */
+function streakBtn(x, y, w, h, o) {
+  const t = tierOf(o.n), c = t ? FIREC[t] : ["#39424d", "#6b7480", "#9aa4b1"], sh = t ? mix(c[0], "#05070c", .22) : null;
+  let s = rr(x, y, w, h, 11, t ? mix(c[0], "#0b0f16", .3) : "rgba(255,255,255,.08)");
+  if (t) s += clip(x, y, w, h, 11, at('<svg viewBox="0 0 200 100">' + fireHTML(t) + "</svg>", x - 2, y + h * .12, w + 4, h * .88, { flat: 1 }));
+  s += rr(x + .75, y + .75, w - 1.5, h - 1.5, 10.5, "none", ' stroke="' + (o.on ? "#46d3b5" : c[1]) + '" stroke-width="1.5"');
+  s += at(o.ic, x + 7, y + h / 2 - 12, 24, 24);
+  const T = (Y, v, q) => (sh ? '<g stroke="' + sh + '" stroke-width="3" stroke-linejoin="round" opacity=".85">' + tx(x + 36, Y, v, Object.assign({}, q, { c: sh })) + "</g>" : "") + tx(x + 36, Y, v, q), m = w - 40 - (o.on ? 15 : 0);
+  s += T(y + h / 2 - 2.5, o.n ? o.n + (o.n === 1 ? " day" : " days") : "0 days", { s: 14.5, w: 700, c: "#fff", m: m }) + T(y + h / 2 + 12, o.label, { s: 11.5, w: 500, c: "#fff", m: w - 40 });
+  if (o.on) s += ci(x + w - 12, y + 12, 7.5, "#46d3b5") + pa("M" + n1(x + w - 15.5) + " " + (y + 12) + "l2.6 2.6 4.6-5", "none", "#04211b", 2, ' stroke-linecap="round" stroke-linejoin="round"');
+  else if (o.n && !o.left) s += ci(x + w - 12, y + 12, 7.5, "#ffd23a") + tx(x + w - 12, y + 16.3, "!", { s: 12, w: 900, c: "#2b1f00", a: "middle" });
+  hit(x, y, w, h, o.act, o.say);
+  return s;
+}
+/** Food and Gifts from shares, the Tracker's own sums (splitTotal): an item with no price counts as an average one. */
+function splitParts(total, lines, share) {
+  const pr = lines.map(l => l.p != null && isFinite(+l.p) && +l.p >= 0 ? +l.p : null), known = pr.filter(v => v != null), sum = known.reduce((a, v) => a + v, 0), avg = known.length && sum > 0 ? sum / known.length : 1;
+  const w = pr.map(v => sum > 0 ? (v == null ? avg : v) : 1), all = w.reduce((a, v) => a + v, 0), mine = all > 0 ? w.reduce((a, v, i) => a + v * share[i], 0) / all : 1, food = Math.round(total * mine * 100) / 100;
+  return { food: food, gift: Math.round((total - food) * 100) / 100 };
+}
+var WHO = [["Mine", 1, "#46d3b5", "#04211b"], ["Half", .5, "#ffd166", "#2b1f00"], ["Theirs", 0, "#ff8fc4", "#34081f"]];
+/** One line of a shared receipt: name, price, and Mine / Half / Theirs. w = width. */
+function shareRow(name, sub, v, w, actOf) {
+  const cur = v === 1 ? 0 : v === 0 ? 2 : 1, bw = [47, 43, 55], R = w - 145; let s = rr(0, 2, 4, 40, 2, WHO[cur][2]), X = R;
+  s += tx(12, 19, name, { s: 14, w: 700, m: R - 20 }) + tx(12, 35, sub, { s: 12.5, c: SOFT, m: R - 20 });
+  s += rr(R + .5, 2.5, 144, 39, 10, "none", ' stroke="#ffffff" stroke-opacity=".25"');
+  WHO.forEach((q, i) => { if (i === cur) s += rr(X + 1, 3, bw[i] - 2, 38, 9, q[2]); else if (i && i - 1 !== cur) s += ln(X, 6, X, 38, "#ffffff", 1, ' opacity=".18"'); s += tx(X + bw[i] / 2, 26.8, q[0], { s: 13, w: 700, a: "middle", c: i === cur ? q[3] : "#d3d8df" }); hit(X, 0, bw[i], 44, actOf(q[1]), q[0] + ": " + name); X += bw[i]; });
+  return s;
+}
+/** Runs f with its own drawing and taps, and returns a list row. */
+function row(h, f, gap) { const o = O, t = HITS; HITS = []; const s = f(), r = { h: h + (gap == null ? 5 : gap), s: s, hits: HITS }; O = o; HITS = t; return r; }
+
+function health(D) {
+  begin("health");
+  const w = D.w || {}, h = w.h || {}, H = D.H; let y = frame("health", D, "HEALTH");
+  const gone = {}; pend(D, "ask").forEach(e => gone[e.ask] = 1);
+  const asks = (h.asks || []).filter(a => a && !gone[a.id]), rc = asks.filter(a => a.k === "r")[0], q = asks.filter(a => a.k !== "r")[0], a = asks[0];
+  if (a && a.k === "r") return receipt(D, a, y, asks.length);
+  // what's waiting on the phone counts right away
+  const T = { cal: [num(h.kcal), num(h.kcalT)], p: [num(h.p), num(h.pT)], c: [num(h.c), num(h.cT)], f: [num(h.f), num(h.fT)], caf: [num(h.caf), num(h.cafL, 400)] }, B = h.bars || {}, add = { cal: 0, p: 0, c: 0, f: 0 };
+  pend(D, "food").forEach(e => { if (e.kcal != null) { add.cal += num(e.kcal); add.p += num(e.p); add.c += num(e.c); add.f += num(e.f); } });
+  const bar = k => { const t = T[k], b = (B[k] || []).slice(), was = t[0]; if (add[k]) t[0] += add[k];
+    if (!b.length) { const z = t[1] > 0 ? t[0] / t[1] : 0; return [Math.min(1, z / 1.25), 0, z >= .9 && z <= 1.05 ? 1 : 0, 0, 0, 0, .8]; } if (add[k]) b[0] = was > 0 ? Math.min(1, b[0] * t[0] / was) : t[1] > 0 ? Math.min(1, t[0] / t[1] * (b[6] || .8)) : 0; return b; };
+  let oz = num(h.water); pend(D, "water").forEach(e => oz += num(e.oz));
+  const goal = num(h.waterG, 100) || 100, size = num(h.bottle, 40) || 40;
+  const bars = [["cal", "calories", "Calories", ""], ["p", "protein", "Protein", " g"], ["c", "carbs", "Carbs", " g"], ["f", "fat", "Fat", " g"], ["caf", "caffeine", "Caffeine", " mg"]].map(k => { const b = bar(k[0]), t = T[k[0]]; return { k: k[1], l: k[2], v: fmt(Math.round(t[0])) + (t[1] > 0 ? " / " + fmt(Math.round(t[1])) : "") + k[3], b: b }; });
+  const foot = 108, need = q ? 168 : 0; let nb = q ? 2 : 5; while (nb > 2 && H - PAD - foot - y - nb * 44 - 30 - need < 52) nb--;
+  const flat = nb < 4, ww = flat ? 128 : 90, bw = IN - 12 - ww;
+  for (let i = 0; i < nb; i++) O += foodBar(PAD, y + i * 44, bw, bars[i].k, bars[i].l, bars[i].v, bars[i].b);
+  O += waterPanel(W - PAD - ww, y, ww, nb * 44 - 6, oz, goal, size, flat);
+  y += nb * 44;
+  if (q) y = question(D, q, y, asks.length);
+  // today's food
+  const left = T.cal[1] > 0 ? (T.cal[0] < T.cal[1] ? fmt(Math.round(T.cal[1] - T.cal[0])) + " kcal" + (T.p[1] > T.p[0] ? ", " + fmt(Math.round(T.p[1] - T.p[0])) + " g protein" : "") + " left" : T.p[1] > T.p[0] ? fmt(Math.round(T.p[1] - T.p[0])) + " g protein left" : "Calorie goal reached") : "";
+  y += 18; O += h5(PAD, y, "TODAY’S FOOD") + tx(W - PAD, y, left, { s: 13, c: SOFT, a: "end", m: 200 }); y += 7;
+  const rows = [], today = {};
+  pend(D, "photo").forEach(() => rows.push(row(47, () => foodRow({ name: "Photo", kcal: -1, p: -1, sub: "read when the Tracker opens", mk: "mix", wait: 1 }))));
+  pend(D, "food").forEach(e => rows.push(row(47, () => foodRow({ name: String(e.text || ""), kcal: e.kcal != null ? num(e.kcal) : -1, p: e.kcal != null ? num(e.p) : -1, c: num(e.c), f: num(e.f), sub: "waiting to sync", mk: "mix", wait: 1 }))));
+  const ap = s => /^\d{1,2}:\d{2}$/.test(s || "") ? clock(+s.split(":")[0] * 60 + +s.split(":")[1], 1) : "";
+  (h.foods || []).slice().reverse().forEach(x => { today[String(x[0]).toLowerCase()] = 1; rows.push(row(47, () => foodRow({ name: x[0], kcal: num(x[1], -1), sub: ap(x[2]) || x[6], p: num(x[3], -1), c: num(x[4]), f: num(x[5]), score: typeof x[8] === "number" ? x[8] : null, mk: x[9] || "mix" }))); });
+  if (!rows.length) rows.push(row(24, () => tx(4, 16, "Nothing logged yet today", { s: 13.5, c: GREY })));
+  const cm = (h.common || []).filter(x => !today[String(x[0]).toLowerCase()]);
+  if (cm.length) { rows.push(row(20, () => h5(0, 14, "YOU EAT THESE A LOT"), 2)); cm.forEach(x => rows.push(row(47, () => foodRow({ name: x[0], kcal: num(x[1], -1), sub: x[7] >= 2 ? x[7] + "×" : x[5], p: num(x[2], -1), c: num(x[3]), f: num(x[4]), score: typeof x[6] === "number" ? x[6] : null, mk: x[8] || "mix" })))); }
+  const list = { x: PAD, y: y, w: IN, h: Math.max(40, H - PAD - foot - y), rows: rows };
+  // water by the bottle, food and the camera
+  let Y = H - PAD - 102, X = PAD;
+  [[.25, "+¼"], [.5, "+½"], [1, "+1"]].forEach(b => { O += btn(X, Y, 53, 40, b[1], { bg: "rgba(91,179,240,.16)", bd: "rgba(91,179,240,.36)", c: "#8fd0f8", s: 14.5, pw: 12, pic: (px, py) => bottle(px, py - 14, 12, b[0]) }, { op: "water", oz: Math.round(size * b[0] * 10) / 10 }, "Add " + fmt(size * b[0]) + " oz of water"); X += 58; });
+  O += btn(X, Y, 104, 40, "Food", { bg: A, c: "#12161b", s: 14.5, pw: 12, pic: (px, py) => PLUS(px + 6, py, 5.5, "#12161b", 2.2) }, { open: "food" }, "Add food"); X += 109;
+  O += btn(X, Y, W - PAD - X, 40, "", { bg: alpha(A, .18), bd: alpha(A, .4), pic: cam(A), pw: 22 }, { open: "food", camera: 1 }, "Photo of food or a receipt");
+  // the streaks: vitamins; then creatine, with brain (10 g) and body (5 g or more) inside it: either one adds to creatine
+  Y += 46; const last = k => { const l = pend(D, "supps").filter(e => !e.which || e.which === k || (k === "cr" && e.which === "cr5")); return l.length ? l[l.length - 1] : null; };
+  const g0 = h.cr == 1 ? num(h.crG, 10) || 10 : 0, pc = last("cr"), g1 = pc ? (pc.on === false ? 0 : pc.which === "cr5" ? 5 : 10) : g0, v0 = h.vit == 1, pv = last("vit"), v1 = pv ? pv.on !== false : v0;
+  const bump = (n, was, now) => Math.max(0, num(n) + (now && !was ? 1 : was && !now ? -1 : 0)), body = h.crF == null ? h.crS : h.crF, all = bump(h.crT == null ? body : h.crT, g0 > 0, g1 > 0), cl = g1 > 0 ? 1 : num(h.crL, 1);
+  const vw = 98, cx = PAD + vw + 5, cw = IN - vw - 5, bw2 = (cw - 5) / 2, vn = bump(h.vitS, v0, v1), bn = bump(h.crS, g0 >= 10, g1 >= 10), dn = bump(body, g0 >= 5, g1 >= 5);
+  O += streakBtn(PAD, Y, vw, 56, { n: vn, on: v1, left: h.vitL == null ? 1 : h.vitL, label: "Vitamins", ic: VITIC(true), act: { op: "supps", which: "vit", on: !v1 }, say: "Vitamins, " + vn + "-day streak" });
+  const t = tierOf(all), fc = t ? FIREC[t] : ["#39424d", "#6b7480", "#9aa4b1"], lab = (all ? all + "-day creatine streak" : "Creatine streak") + (all && cl <= 0 ? " · take it tonight" : "");
+  O += at(flame(0, [fc[0], fc[1], fc[2] || "#ffffff"]), cx + 1, Y, 11, 14) + tx(cx + 16, Y + 11.5, lab, { s: 12.5, w: 700, c: t ? mix(fc[2] || fc[1], "#ffffff", .45) : SOFT, m: cw - 18 });
+  O += streakBtn(cx, Y + 17, bw2, 39, { n: bn, on: g1 >= 10, left: cl, label: "Brain · 10 g", ic: CK.cr(true), act: { op: "supps", which: "cr", on: !(g1 >= 10) }, say: "Creatine 10 grams: " + bn + "-day brain streak. Counts for body too." });
+  O += streakBtn(cx + bw2 + 5, Y + 17, bw2, 39, { n: dn, on: g1 >= 5, left: cl, label: "Body · 5 g", ic: CK.cr5(true), act: g1 >= 10 ? { op: "none" } : { op: "supps", which: "cr5", on: !(g1 > 0) }, say: "Creatine 5 grams: " + dn + "-day body streak" });
+  return { svg: done(), hits: HITS, list: list };
+}
+
+/** A question about a photo: the choices with their calories, or type it, use the best guess, or don't log it. */
+function question(D, a, y, n) {
+  const L = wrap(a.q || "What is this?", IN - 24, 16, 700, 2), op = (a.o || []).slice(0, 4), rowsN = Math.ceil(op.length / 2), h = 22 + L.length * 19 + 10 + rowsN * 50 + 34, g = grad("d", [[0, "#ffd166", .2], [1, "#ffd166", .07]]);
+  y += 2; O += g.d + rr(PAD + .5, y + .5, IN - 1, h - 1, 14, g.u, ' stroke="#ffd166"');
+  let Y = y + 24; L.forEach(t => { O += tx(PAD + 12, Y, t, { s: 16, w: 700 }); Y += 19; });
+  O += tx(PAD + 12, Y - 1, (a.g ? "From your photo (" + a.g + "). " : "From your photo. ") + "Not logged yet." + (n > 1 ? " " + (n - 1) + " more after this." : ""), { s: 13, c: SOFT, m: IN - 24 }); Y += 8;
+  op.forEach((o, i) => { const one = op.length % 2 && i === op.length - 1, w = one ? IN - 24 : (IN - 30) / 2, X = PAD + 12 + (i % 2) * (w + 6); O += rr(X + .5, Y + .5, w - 1, 43, 11, "rgba(255,255,255,.13)", ' stroke="#ffffff" stroke-opacity=".24"') + tx(X + w / 2, Y + (o[1] != null ? 19 : 27), o[0], { s: 14.5, w: 700, a: "middle", m: w - 12 }) + (o[1] != null ? tx(X + w / 2, Y + 35, fmt(o[1]) + " kcal", { s: 12.5, a: "middle", c: SOFT }) : ""); hit(X, Y, w, 44, { op: "ask", ask: a.id, pick: i, label: o[0] }, o[0]); if (i % 2 || one) Y += 50; });
+  if (op.length && op.length % 2 === 0) { } 
+  const cw = (IN - 12) / 3;[["Type an answer", { open: "ask", ask: a.id, q: a.q }], ["Use best guess", { op: "ask", ask: a.id, guess: 1 }], ["Don’t log it", { op: "ask", ask: a.id, drop: 1 }]].forEach((t, i) => { const X = PAD + 6 + i * cw; O += tx(X + cw / 2, Y + 20, t[0], { s: 13.5, w: 700, c: "#ffd166", a: "middle", m: cw - 6 }); hit(X, Y - 4, cw, 38, t[1], t[0]); });
+  return y + h + 2;
+}
+
+/** The pay buttons: tapping one saves. */
+function payRow(x, y, w, act, hi) {
+  const c = [["My card", "Self"], ["Mom", "Mom"], ["Dad", "Dad"], ["Cash", "Cash"]], bw = (w - 15) / 4;
+  c.forEach((p, i) => { const on = hi ? hi === p[1] : i === 0; O += btn(x + i * (bw + 5), y, bw, 42, p[0], { s: 14, bg: on ? A : "rgba(255,255,255,.12)", c: on ? "#12161b" : INK }, act(p[1]), "Save, paid with " + p[0]); });
+}
+/** A shared receipt: whose each item was, then how it was paid. It takes the whole widget until it's answered. */
+function receipt(D, a, y, n) {
+  const ui = ((D.ui || {}).ask || {})[a.id] || {}, lines = (a.i || []).map(x => ({ n: x[0], p: x[1], k: x[2], q: x[3], o: x[4] })), sh = lines.map((l, i) => ui.sh && ui.sh[i] != null ? +ui.sh[i] : 1), pk = ui.pk || {}, H = D.H, B = H - PAD + 2;
+  const g = grad("d", [[0, "#ffd166", .2], [1, "#ffd166", .07]]); O += g.d + rr(PAD + .5, y + .5, IN - 1, B - y - 1, 14, g.u, ' stroke="#ffd166"');
+  O += tx(PAD + 12, y + 24, (a.s || "Receipt") + (num(a.t) ? " · " + usd(a.t) : ""), { s: 16, w: 700, m: IN - 24 - (n > 1 ? 60 : 0) }) + (n > 1 ? tx(W - PAD - 12, y + 24, "1 of " + n, { s: 12.5, c: "#ffd166", a: "end" }) : "") + tx(PAD + 12, y + 41, "Tap whose each item was. Only yours counts as food.", { s: 12.5, c: SOFT, m: IN - 18 });
+  const rows = lines.map((l, i) => { const ask = l.o && l.o.length && sh[i] > 0; return row(ask ? 94 : 44, () => {
+    let s = shareRow(l.n, [l.p != null ? usd(l.p) : "", sh[i] ? fmt(Math.round(l.k * sh[i])) + " kcal" : "0 kcal"].filter(Boolean).join(" · "), sh[i], IN - 20, v => ({ op: "askset", ask: a.id, i: i, v: v, n: lines.length }));
+    if (ask) { s += tx(12, 58, l.q, { s: 12.5, c: "#ffd166", m: IN - 40 }); const bw = (IN - 32 - 5 * (l.o.length - 1)) / l.o.length; l.o.forEach((t, j) => { const on = pk[i] === j; s += btn(12 + j * (bw + 5), 64, bw, 28, t, { s: 12.5, r: 8, bg: on ? "#ffd166" : "rgba(255,255,255,.12)", c: on ? "#2b1f00" : INK }, { op: "askset", ask: a.id, i: i, pk: j, n: lines.length }, t); }); }
+    return s; }, 8); });
+  const P = splitParts(num(a.t), lines, sh), money = num(a.t) > 0, fy = B - (money ? 152 : 58);
+  const list = { x: PAD + 10, y: y + 50, w: IN - 20, h: Math.max(40, fy - y - 54), rows: rows, rw: IN - 20 };
+  if (money) {
+    O += ic("MI_Food", PAD + 12, fy + 2, 24) + tx(PAD + 41, fy + 19, "Food", { s: 14.5 }) + tx(PAD + 78, fy + 19, usd(P.food), { s: 15, w: 700 }) + ic("MI_Gifts", PAD + 162, fy + 2, 24) + tx(PAD + 191, fy + 19, "Gifts", { s: 14.5 }) + tx(PAD + 228, fy + 19, usd(P.gift), { s: 15, w: 700 });
+    O += tx(PAD + 12, fy + 42, "Tax and tip are split the same way.", { s: 12.5, c: SOFT }) + h5(PAD + 12, fy + 62, "TAP HOW YOU PAID TO SAVE", "#ffd166");
+    payRow(PAD + 10, fy + 69, IN - 20, c => ({ op: "ask", ask: a.id, pay: c, send: 1 }), a.p && a.p !== "skip" ? a.p : "");
+  } else O += btn(PAD + 10, fy + 2, IN - 20, 42 - 8, "Save my part", { bg: A, c: "#12161b", s: 14 }, { op: "ask", ask: a.id, pay: "skip", send: 1 });
+  const Y = B - 20; [["Don’t add to Money", { op: "ask", ask: a.id, pay: "skip", send: 1 }], ["Don’t log it", { op: "ask", ask: a.id, drop: 1 }]].forEach((t, i) => { if (!money && !i) return; const c = PAD + IN * (i ? .75 : .25); O += tx(c, Y + 4, t[0], { s: 13.5, w: 700, c: "#ffd166", a: "middle" }); hit(c - 74, Y - 18, 148, 36, t[1], t[0]); });
+  return { svg: done(), hits: HITS, list: list };
+}
