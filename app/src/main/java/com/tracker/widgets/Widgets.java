@@ -176,6 +176,8 @@ final class Widgets {
         Double water = h != null ? opt(h, "water") : num(d.get("water_oz")), waterG = h != null ? opt(h, "waterG") : num(d.get("water_goal_oz"));
         double addW = Phone.pendingWater(c);
         if (addW > 0) water = (water == null ? 0 : water) + addW;
+        double lost = h != null ? h.optDouble("waterL", 0) : 0;
+        if (lost > 0 && waterG != null) { water = (water == null ? 0 : water) - lost; waterG -= lost; }
         // Foods added again from the widget count right away (their numbers are known).
         for (JSONObject e : Phone.pendingOf(c, "food")) if (e.has("kcal")) {
             kcal = (kcal == null ? 0 : kcal) + e.optDouble("kcal", 0);
@@ -241,7 +243,7 @@ final class Widgets {
         String col = kind.equals("caf") ? (pct > 100 ? "r" : pct > 75 ? "o" : "g") : kind.equals("w") ? (pct >= 100 ? "g" : "w") : t == null || t <= 0 ? "b"
                 : kind.equals("kcal") ? (pct > 105 ? "o" : pct >= 90 ? "g" : "b") : kind.equals("p") ? (pct >= 100 ? "g" : "b") : (pct > 115 ? "o" : pct >= 90 ? "g" : "b");
         return new JSONArray().put("bar").put(label).put((a == null ? "–" : fmt(v)) + (t != null && t > 0 ? " / " + fmt(t) : "") + " " + unit)
-                .put((int) Math.min(100, Math.round(pct))).put(col);
+                .put((int) Math.max(0, Math.min(100, Math.round(pct)))).put(col);
     }
 
     /** A food's score from the Tracker (−7…+7): its color, chip background and word, as on the Food tab. */

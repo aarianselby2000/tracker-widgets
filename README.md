@@ -21,7 +21,7 @@ and clears the row. Entries: `water {oz}`, `food {text}`, `supps {on}`, `money {
 The widgets are only as fresh as the last time the Tracker was open; each one says how long ago that was.
 
 ## Widgets
-- **Health:** calories, protein, carbs, fat and caffeine as the Tracker's own bars, water as bottles, today's food and what you eat often (＋ adds it again), bottle buttons, Food, camera, and streak buttons for vitamins and creatine (10 g brain, 5 g body). When Claude isn't sure about a photo the widget asks (tap an answer, type one, use the best guess, or don't log it). A shared receipt shows its items: tap Mine / Half / Theirs, then how you paid.
+- **Health:** calories, protein, carbs, fat and caffeine as the Tracker's own bars, your water level on a body figure (what you drank minus what was taken away, against your survival, functional and goal lines; bottles until the Tracker sends those numbers), today's food and what you eat often (＋ adds it again), bottle buttons, Food, camera, and streak buttons for vitamins and creatine (10 g brain, 5 g body). When Claude isn't sure about a photo the widget asks (tap an answer, type one, use the best guess, or don't log it). A shared receipt shows its items: tap Mine / Half / Theirs, then how you paid.
 - **Money:** checking with the room above your minimum, card balances, savings and cash, this month's spending against last month's, recent entries; Spent / Got / camera open the Tracker's form.
 - **Today:** you and Miranda side by side: what's on now, what's next, and the rest of the day.
 - **School:** upcoming work with the Tracker's time-left chips and its status buttons (To do / Doing / Done; exams: Not started / Studying / Ready / Taken).

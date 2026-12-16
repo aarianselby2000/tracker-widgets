@@ -22,6 +22,8 @@ src += rd("colors.js") + "\n";
 const s5 = rd("schedule5.js"); src += "var HEAT=(function(){" + cut(s5, "  const HS=[[", "  function HEATW(", "heat") + "return HEAT})();\n";
 // the wallet
 src += "var WALLET=" + cut(out2, "wallet:n=>", "</svg>'", "wallet").replace("wallet:", "") + "</svg>';\n";
+// the body on the Water page
+src += "var WBD=" + cut(out2, "const WBD='", "';", "body").replace("const WBD=", "") + "';\n";
 // icons with their colours worked out by the page: money, event kinds, the moon and the mailbox
 const g = JSON.parse(fs.readFileSync(GFX, "utf8")), G = {};
 Object.keys(g).filter(k => g[k] && /^(MI_|CI_|moon$|mailbox$)/.test(k)).forEach(k => {
