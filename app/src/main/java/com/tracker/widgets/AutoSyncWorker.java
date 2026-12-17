@@ -36,9 +36,31 @@ public class AutoSyncWorker extends Worker {
                 new OneTimeWorkRequest.Builder(AutoSyncWorker.class).setConstraints(net).setInitialDelay(2, TimeUnit.MINUTES).build());
     }
 
+    /** Minutes until another try when a sync ended with something still waiting (5.13): Claude was busy, or no connection. -1: none. */
+    private static final long[] AGAIN = {10, 15, 30, 60, 60, 120, 120};
+
+    static long again(Context c, int run) {
+        return run < AGAIN.length && (Phone.unsent(c) > 0 || !WidgetData.waiting(c).isEmpty()) ? AGAIN[run] : -1;
+    }
+
+    private void retryLater(Context c) {
+        int run = getInputData().getInt("run", 0);
+        long m = again(c, run);
+        if (m < 0) return;
+        WorkManager.getInstance(c).enqueueUniqueWork("tracker-auto-again", ExistingWorkPolicy.APPEND_OR_REPLACE,
+                new OneTimeWorkRequest.Builder(AutoSyncWorker.class).setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                        .setInputData(new androidx.work.Data.Builder().putInt("run", run + 1).build()).setInitialDelay(m, TimeUnit.MINUTES).build());
+    }
+
     @NonNull
     @Override
     public Result doWork() {
+        Result r = sync();
+        if (!isStopped() && TrackerWeb.signedIn()) retryLater(getApplicationContext());
+        return r;
+    }
+
+    private Result sync() {
         Context c = getApplicationContext();
         if (Widgets.syncing(c)) return Result.success();   // ⟳ Sync is already doing it
         try {

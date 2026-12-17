@@ -3,12 +3,37 @@ package com.tracker.widgets;
 import android.content.Context;
 
 import androidx.annotation.NonNull;
+import androidx.work.Constraints;
+import androidx.work.Data;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
+
+import java.util.concurrent.TimeUnit;
 
 /** Sends anything left unsent, downloads the Widget tab, and redraws the widgets. */
 public class RefreshWorker extends Worker {
     public RefreshWorker(@NonNull Context c, @NonNull WorkerParameters p) { super(c, p); }
+
+    /**
+     * Seconds between checks after something is sent (5.13, my report: a photo's question reached the sheet just after the
+     * first check, and the next one was minutes later). They stop as soon as the Tracker has answered everything.
+     */
+    static final long[] AFTER = {20, 20, 20, 25, 30, 40, 50, 60, 60};
+
+    static void follow(Context c, int step, ExistingWorkPolicy how) {
+        WorkManager.getInstance(c).enqueueUniqueWork("tracker-after", how, new OneTimeWorkRequest.Builder(RefreshWorker.class)
+                .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setInputData(new Data.Builder().putInt("after", step).build()).setInitialDelay(AFTER[step], TimeUnit.SECONDS).build());
+    }
+
+    /** The check after this one, or -1 when everything is answered or that was the last. */
+    static int next(Context c, int step) {
+        return step + 1 < AFTER.length && !Phone.pending(c).isEmpty() ? step + 1 : -1;
+    }
 
     @NonNull
     @Override
@@ -27,6 +52,8 @@ public class RefreshWorker extends Worker {
         try { Battery.sample(c); } catch (Throwable ignored) {}   // battery by app keeps adding up even when the widget isn't redrawn
         WidgetData.prefs(c).edit().putString("last_error", err == null ? "" : err).apply();
         Widgets.updateAll(c);
+        int step = getInputData().getInt("after", -1), next = step < 0 ? -1 : next(c, step);
+        if (next >= 0 && !isStopped()) follow(c, next, ExistingWorkPolicy.APPEND_OR_REPLACE);
         return Result.success();
     }
 }

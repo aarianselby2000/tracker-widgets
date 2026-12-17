@@ -416,12 +416,37 @@ function fireHTML(t) {
     return o;
 }
 ;
+function smoulderHTML(t) {
+    var c = FIREC[t] || FIREC[1];
+    var o = '';
+    var _loop_2 = function (i) {
+        var x = 18 + i * 41 + (prand(i * 31 + t) - .5) * 18, h = 48 + prand(i * 37 + t) * 34, w = 7 + prand(i * 41) * 7, y = 84;
+        var d = function (k) { return 'M' + x.toFixed(1) + ' ' + y + ' C' + (x - w).toFixed(1) + ' ' + (y - h * .3 * k).toFixed(1) + ' ' + (x + w).toFixed(1) + ' ' + (y - h * .55 * k).toFixed(1) + ' ' + (x - w * .3).toFixed(1) + ' ' + (y - h * k).toFixed(1); }, ln_1 = function (k, sw, op) { return '<path d="' + d(k) + '" fill="none" stroke="#b4bcc6" stroke-width="' + sw + '" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity="' + op + '"/>'; };
+        o += '<g class="hx-smk" style="animation-duration:' + (3 + prand(i * 43) * 2).toFixed(2) + 's;animation-delay:-' + (prand(i * 47) * 4).toFixed(2) + 's">' + ln_1(1, 3, .2) + ln_1(.78, 5, .15) + ln_1(.5, 7, .13) + '</g>';
+    };
+    for (var i = 0; i < 5; i++) {
+        _loop_2(i);
+    }
+    for (var i = 0; i < 4; i++) {
+        var x = 24 + i * 50 + (prand(i * 59 + t) - .5) * 22, h = 13 + prand(i * 61) * 9;
+        o += '<g class="hx-tng" style="animation-duration:' + (1.3 + prand(i * 11)).toFixed(2) + 's"><path d="M' + (x - 5).toFixed(1) + ' 92 Q' + (x - 5).toFixed(1) + ' ' + (92 - h * .5).toFixed(1) + ' ' + x.toFixed(1) + ' ' + (92 - h).toFixed(1) + ' Q' + (x + 5).toFixed(1) + ' ' + (92 - h * .5).toFixed(1) + ' ' + (x + 5).toFixed(1) + ' 92Z" fill="' + c[1] + '" opacity=".55"/></g>';
+    }
+    for (var i = 0; i < 13; i++) {
+        var x = i * 16.6 + (prand(i * 67 + t) - .5) * 6, r = 9 + prand(i * 71) * 4, y = 99 - prand(i * 73) * 4;
+        o += '<ellipse cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" rx="' + r.toFixed(1) + '" ry="' + (r * .72).toFixed(1) + '" fill="#1d1412"/><ellipse class="hx-coal" style="animation-delay:-' + (prand(i * 79) * 3).toFixed(2) + 's" cx="' + x.toFixed(1) + '" cy="' + (y + 1.5).toFixed(1) + '" rx="' + (r * .72).toFixed(1) + '" ry="' + (r * .42).toFixed(1) + '" fill="' + c[i % 3 ? 0 : 1] + '" opacity=".85"/>';
+    }
+    var em = '';
+    for (var i = 0; i < 4; i++)
+        em += '<i style="left:' + (12 + prand(i * 17 + t) * 76).toFixed(1) + '%;animation-delay:-' + (prand(i * 19) * 5).toFixed(2) + 's;animation-duration:' + (4 + prand(i * 23) * 2).toFixed(2) + 's"></i>';
+    return o;
+}
 var CK = { cr: function (on) { return '<g transform="translate(0 1) scale(1.5)"><path d="M7.5 2.6C6.3 1.5 4.5 2 4.1 3.5 2.6 3.7 1.7 5.2 2.2 6.6 1 7.5 1 9.3 2.2 10.2c-.2 1.6 1.1 2.9 2.6 2.7.5 1.1 2 1.4 2.7.5zM8.5 2.6C9.7 1.5 11.5 2 11.9 3.5c1.5.2 2.4 1.7 1.9 3.1 1.2.9 1.2 2.7 0 3.6.2 1.6-1.1 2.9-2.6 2.7-.5 1.1-2 1.4-2.7.5z" fill="' + (on ? '#ff9ec4' : 'none') + '" stroke="' + (on ? '#8a2a58' : '#6b7480') + '" stroke-width="1"/>' + (on ? '<path d="M4.1 5.4q1.5-.3 2 1M3.6 9.3q1.6.4 2.3-.8M11.9 5.4q-1.5-.3-2 1M12.4 9.3q-1.6.4-2.3-.8" fill="none" stroke="#8a2a58" stroke-width=".8" stroke-linecap="round"/>' : '') + '</g>'; },
     cr5: function (on) { var a = on ? '#46d3b5' : 'none', s = on ? '#0f5a4a' : '#6b7480'; return '<rect x="7.5" y="10.6" width="9" height="2.8" fill="' + (on ? '#dfe6ec' : 'none') + '" stroke="' + s + '" stroke-width="1"/><rect x="4" y="5.5" width="4" height="13" rx="1.4" fill="' + a + '" stroke="' + s + '" stroke-width="1.2"/><rect x="16" y="5.5" width="4" height="13" rx="1.4" fill="' + a + '" stroke="' + s + '" stroke-width="1.2"/><rect x="1.2" y="8.2" width="2.8" height="7.6" rx="1.1" fill="' + a + '" stroke="' + s + '" stroke-width="1.2"/><rect x="20" y="8.2" width="2.8" height="7.6" rx="1.1" fill="' + a + '" stroke="' + s + '" stroke-width="1.2"/>'; },
     mv: function (on) { return CK.vit(on); },
     vd: function (on) { var s = on ? '#a8640a' : '#6b7480'; return '<g stroke="' + (on ? '#ffd23a' : s) + '" stroke-width="1.7" stroke-linecap="round">' + [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) { var c = Math.cos(a * Math.PI / 180), n = Math.sin(a * Math.PI / 180); return '<line x1="' + (12 + 8 * c).toFixed(1) + '" y1="' + (12 + 8 * n).toFixed(1) + '" x2="' + (12 + 10.3 * c).toFixed(1) + '" y2="' + (12 + 10.3 * n).toFixed(1) + '"/>'; }).join('') + '</g><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="4.6" fill="' + (on ? '#ffae2b' : 'none') + '" stroke="' + s + '" stroke-width="1.3"/>' + (on ? '<path d="M8.6 10.200q.4-1.7 2.4-1.8" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/><circle cx="14.6" cy="14.4" r=".8" fill="#fff" opacity=".6"/><circle cx="11.2" cy="15.4" r=".7" fill="#fff" opacity=".6"/>' : ''); },
     fb: function (on) { var s = on ? '#8a1f45' : '#6b7480'; return '<path d="M12 21.500c-4.4-1.6-7.6-5.2-7.6-9.2 0-3 2.2-4.7 4.7-4.7 1.2 0 2.2.4 2.9 1 .7-.6 1.7-1 2.9-1 2.5 0 4.7 1.7 4.7 4.7 0 4-3.2 7.6-7.6 9.200z" fill="' + (on ? '#ff5f8f' : 'none') + '" stroke="' + s + '" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 8.400c-.3-2.2-1.7-3.6-4-4 .1 2.1 1.5 3.7 4 4zM12 8.400c.2-2.6 1.7-4.7 4.3-5.6.3 2.9-1.3 5-4.3 5.600z" fill="' + (on ? '#7ed36a' : 'none') + '" stroke="' + (on ? '#2f6b22' : s) + '" stroke-width="1.1" stroke-linejoin="round"/>' + (on ? '<g fill="#ffd9e5">' + [[8, 12], [12, 12.4], [16, 12], [10, 15.4], [14, 15.4], [12, 18.2]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r=".9"/>'; }).join('') + '</g>' : ''); },
-    vit: function (on) { return '<g transform="rotate(-35 12 12)"><rect x="3" y="8.5" width="18" height="7" rx="3.5" fill="' + (on ? '#ffb547' : 'none') + '" stroke="' + (on ? '#a86a10' : '#6b7480') + '" stroke-width="1.4"/><rect x="12" y="8.5" width="9" height="7" rx="3.5" fill="' + (on ? '#fff0d0' : 'none') + '" stroke="' + (on ? '#a86a10' : '#6b7480') + '" stroke-width="1.4"/></g>'; }, };
+    vit: function (on) { return '<g transform="rotate(-35 12 12)"><rect x="3" y="8.5" width="18" height="7" rx="3.5" fill="' + (on ? '#ffb547' : 'none') + '" stroke="' + (on ? '#a86a10' : '#6b7480') + '" stroke-width="1.4"/><rect x="12" y="8.5" width="9" height="7" rx="3.5" fill="' + (on ? '#fff0d0' : 'none') + '" stroke="' + (on ? '#a86a10' : '#6b7480') + '" stroke-width="1.4"/></g>'; },
+};
 var PLANT = (function () {
     var GP = {
         week: { noun: "week", proj: "potted plant", wide: 0, names: ["A seed, waiting", "Sprouting", "First leaves", "Growing", "Leafy", "Budding", "First flower", "In bloom", "Two flowers", "Full bloom", "Climbing", "Bushy", "Flowering bush", "Overflowing the pot", "Trailing vines", "A butterfly visits", "Big blooms", "Bees arrive", "Prize-winning plant", "Glowing blooms", "Golden plant"] },
@@ -1249,14 +1274,14 @@ function foodRow(x) {
 }
 function streakBtn(x, y, w, h, o) {
     var t = tierOf(o.n), c = t ? FIREC[t] : ["#39424d", "#6b7480", "#9aa4b1"], sh = t ? mix(c[0], "#05070c", .22) : null;
-    var s = rr(x, y, w, h, 11, t ? mix(c[0], "#0b0f16", .3) : "rgba(255,255,255,.08)");
+    var s = rr(x, y, w, h, 11, t ? mix(c[0], "#0b0f16", o.smo ? .12 : .3) : "rgba(255,255,255,.08)");
     if (t)
-        s += clip(x, y, w, h, 11, at('<svg viewBox="0 0 200 100">' + fireHTML(t) + "</svg>", x - 2, y + h * .12, w + 4, h * .88, { flat: 1 }));
-    s += rr(x + .75, y + .75, w - 1.5, h - 1.5, 10.5, "none", ' stroke="' + (o.on ? "#46d3b5" : c[1]) + '" stroke-width="1.5"');
+        s += clip(x, y, w, h, 11, at('<svg viewBox="0 0 200 100">' + (o.smo ? smoulderHTML(t) : fireHTML(t)) + "</svg>", x - 2, y + h * (o.smo ? -.3 : .12), w + 4, h * (o.smo ? 1.3 : .88), { flat: 1 }));
+    s += rr(x + .75, y + .75, w - 1.5, h - 1.5, 10.5, "none", ' stroke="' + (o.on ? "#46d3b5" : o.smo ? mix(c[1], "#3a3634", .5) : c[1]) + '" stroke-width="1.5"');
     var ix = o.tight ? 25 : 36;
     s += o.tight ? at(o.ic, x + 4, y + h / 2 - 9.5, 19, 19) : at(o.ic, x + 7, y + h / 2 - 12, 24, 24);
     var T = function (Y, v, q) { return (sh ? '<g stroke="' + sh + '" stroke-width="3" stroke-linejoin="round" opacity=".85">' + tx(x + ix, Y, v, Object.assign({}, q, { c: sh })) + "</g>" : "") + tx(x + ix, Y, v, q); }, m = w - ix - 4 - (o.on ? 15 : 0);
-    s += T(y + h / 2 - 2.5, daysOf(o.n || 0, o.tight && (o.n > 99 || o.on)), { s: 14.5, w: 700, c: "#fff", m: m }) + T(y + h / 2 + 12, o.label, { s: 11.5, w: 500, c: "#fff", m: w - ix - (o.tight ? 2 : 4) });
+    s += T(y + h / 2 - 2.5, daysOf(o.n || 0, o.tight && (o.n > 99 || o.on || !o.left)), { s: 14.5, w: 700, c: "#fff", m: m }) + T(y + h / 2 + 12, o.label, { s: 11.5, w: 500, c: "#fff", m: w - ix - (o.tight ? 2 : 4) });
     if (o.on)
         s += ci(x + w - 12, y + 12, 7.5, "#46d3b5") + pa("M" + n1(x + w - 15.5) + " " + (y + 12) + "l2.6 2.6 4.6-5", "none", "#04211b", 2, ' stroke-linecap="round" stroke-linejoin="round"');
     else if (o.n && !o.left)
@@ -1267,10 +1292,10 @@ function streakBtn(x, y, w, h, o) {
 var daysOf = function (n, short) { return n + (short ? " d" : n === 1 ? " day" : " days"); };
 function suppTile(x, y, w, h, o) {
     var t = tierOf(o.n), c = t ? FIREC[t] : ["#39424d", "#6b7480", "#9aa4b1"], sh = t ? mix(c[0], "#05070c", .22) : null, X = x + w / 2;
-    var s = rr(x, y, w, h, 11, t ? mix(c[0], "#0b0f16", .3) : "rgba(255,255,255,.08)");
+    var s = rr(x, y, w, h, 11, t ? mix(c[0], "#0b0f16", o.smo ? .12 : .3) : "rgba(255,255,255,.08)");
     if (t)
-        s += clip(x, y, w, h, 11, at('<svg viewBox="0 0 200 100">' + fireHTML(t) + "</svg>", x - 2, y + h * .3, w + 4, h * .7, { flat: 1 }));
-    s += rr(x + .75, y + .75, w - 1.5, h - 1.5, 10.5, "none", ' stroke="' + (o.on ? "#46d3b5" : c[1]) + '" stroke-width="1.5"') + at(o.ic, X - 11 - (o.on || (o.n && !o.left) ? 5 : 0), y + 4, 22, 22);
+        s += clip(x, y, w, h, 11, at('<svg viewBox="0 0 200 100">' + (o.smo ? smoulderHTML(t) : fireHTML(t)) + "</svg>", x - 2, y + h * (o.smo ? -.2 : .3), w + 4, h * (o.smo ? 1.2 : .7), { flat: 1 }));
+    s += rr(x + .75, y + .75, w - 1.5, h - 1.5, 10.5, "none", ' stroke="' + (o.on ? "#46d3b5" : o.smo ? mix(c[1], "#3a3634", .5) : c[1]) + '" stroke-width="1.5"') + at(o.ic, X - 11 - (o.on || (o.n && !o.left) ? 5 : 0), y + 4, 22, 22);
     var T = function (Y, v, q) { q.a = "middle"; q.m = w - 3; return (sh ? '<g stroke="' + sh + '" stroke-width="3" stroke-linejoin="round" opacity=".85">' + tx(X, Y, v, Object.assign({}, q, { c: sh })) + "</g>" : "") + tx(X, Y, v, q); };
     s += T(y + 37.5, daysOf(o.n, o.n > 99), { s: 12.3, w: 700, c: "#fff" }) + T(y + 49.5, o.label, { s: 11, w: 500, c: "#fff" });
     if (o.on)
@@ -1366,6 +1391,7 @@ function health(D) {
     O += btn(X, Y, 104, 40, "Food", { bg: A, c: "#12161b", s: 14.5, pw: 12, pic: function (px, py) { return PLUS(px + 6, py, 5.5, "#12161b", 2.2); } }, { open: "food" }, "Add food");
     X += 109;
     O += btn(X, Y, W - PAD - X, 40, "", { bg: alpha(A, .18), bd: alpha(A, .4), pic: cam(A), pw: 22 }, { open: "food", camera: 1 }, "Photo of food or a receipt");
+    var smo = function (k, on) { return !on && (h.sm || []).indexOf(k) >= 0; };
     Y += 46;
     var last = function (k) { var l = pend(D, "supps").filter(function (e) { return (!e.which && k !== "fb") || e.which === k || (e.which === "vit" && (k === "mv" || k === "vd")) || (k === "cr" && e.which === "cr5"); }); return l.length ? l[l.length - 1] : null; };
     var g0 = h.cr == 1 ? num(h.crG, 10) || 10 : 0, pc = last("cr"), g1 = pc ? (pc.on === false ? 0 : pc.which === "cr5" ? 5 : 10) : g0, v0 = h.vit == 1, pv = last("vit"), v1 = pv ? pv.on !== false : v0;
@@ -1374,14 +1400,14 @@ function health(D) {
     if (apart)
         [["mv", "Centrum", "Centrum Men", v0, h.vitS, h.vitL], ["vd", "Vit D", "Vitamin D gummies", h.vd == 1, h.vdS, h.vdL], ["fb", "Fiber", "Fiber gummies", h.fb == 1, h.fbS, h.fbL]].forEach(function (b, i) {
             var p = last(b[0]), on = p ? p.on !== false : b[3], n = bump(b[4], b[3], on);
-            O += suppTile(PAD + i * 53, Y, 50, 56, { n: n, on: on, left: b[5] == null ? 1 : num(b[5]), label: b[1], ic: CK[b[0]](true), act: { op: "supps", which: b[0], on: !on }, say: b[2] + ", " + n + "-day streak" });
+            O += suppTile(PAD + i * 53, Y, 50, 56, { n: n, on: on, smo: smo(b[0], on), left: b[5] == null ? 1 : num(b[5]), label: b[1], ic: CK[b[0]](true), act: { op: "supps", which: b[0], on: !on }, say: b[2] + ", " + n + "-day streak" });
         });
     else
-        O += streakBtn(PAD, Y, vw, 56, { n: vn, on: v1, left: h.vitL == null ? 1 : h.vitL, label: "Vitamins", ic: VITIC(true), act: { op: "supps", which: "vit", on: !v1 }, say: "Vitamins, " + vn + "-day streak" });
-    var t = tierOf(all), fc = t ? FIREC[t] : ["#39424d", "#6b7480", "#9aa4b1"], lab = (all ? all + "-day creatine streak" : "Creatine streak") + (all && cl <= 0 ? " · take it tonight" : "");
-    O += at(flame(0, [fc[0], fc[1], fc[2] || "#ffffff"]), cx + 1, Y, 11, 14) + tx(cx + 16, Y + 11.5, lab, { s: 12.5, w: 700, c: t ? mix(fc[2] || fc[1], "#ffffff", .45) : SOFT, m: cw - 18 });
-    O += streakBtn(cx, Y + 17, bw2, 39, { n: bn, on: g1 >= 10, left: cl, label: apart ? "Brain 10 g" : "Brain · 10 g", tight: apart, ic: CK.cr(true), act: { op: "supps", which: "cr", on: !(g1 >= 10) }, say: "Creatine 10 grams: " + bn + "-day brain streak. Counts for body too." });
-    O += streakBtn(cx + bw2 + 5, Y + 17, bw2, 39, { n: dn, on: g1 >= 5, left: cl, label: apart ? "Body 5 g" : "Body · 5 g", tight: apart, ic: CK.cr5(true), act: g1 >= 10 ? { op: "none" } : { op: "supps", which: "cr5", on: !(g1 > 0) }, say: "Creatine 5 grams: " + dn + "-day body streak" });
+        O += streakBtn(PAD, Y, vw, 56, { n: vn, on: v1, smo: smo("mv", v1), left: h.vitL == null ? 1 : h.vitL, label: "Vitamins", ic: VITIC(true), act: { op: "supps", which: "vit", on: !v1 }, say: "Vitamins, " + vn + "-day streak" });
+    var t = tierOf(all), cold = smo("crT", g1 > 0), fc = t ? FIREC[t] : ["#39424d", "#6b7480", "#9aa4b1"], lab = !all ? "Creatine streak" : all + (cl <= 0 ? "-day creatine · tonight" : "-day creatine streak");
+    O += (cold ? at(flame(0, [mix(fc[0], "#2a2422", .5), fc[0], fc[1]]), cx + 2, Y + 6, 9, 8) + pa("M" + n1(cx + 6.5) + " " + n1(Y + 5) + "c-3-2 2.5-3-.5-6", "none", "#b4bcc6", 1.3, ' stroke-linecap="round" opacity=".7"') : at(flame(0, [fc[0], fc[1], fc[2] || "#ffffff"]), cx + 1, Y, 11, 14)) + tx(cx + 16, Y + 11.5, lab, { s: 12.5, w: 700, c: t ? mix(fc[2] || fc[1], "#ffffff", .45) : SOFT, m: cw - 18 });
+    O += streakBtn(cx, Y + 17, bw2, 39, { n: bn, on: g1 >= 10, smo: smo("cr", g1 > 0), left: cl, label: apart ? "Brain 10 g" : "Brain · 10 g", tight: apart, ic: CK.cr(true), act: { op: "supps", which: "cr", on: !(g1 >= 10) }, say: "Creatine 10 grams: " + bn + "-day brain streak. Counts for body too." });
+    O += streakBtn(cx + bw2 + 5, Y + 17, bw2, 39, { n: dn, on: g1 >= 5, smo: smo("crF", g1 > 0), left: cl, label: apart ? "Body 5 g" : "Body · 5 g", tight: apart, ic: CK.cr5(true), act: g1 >= 10 ? { op: "none" } : { op: "supps", which: "cr5", on: !(g1 > 0) }, say: "Creatine 5 grams: " + dn + "-day body streak" });
     return { svg: done(), hits: HITS, list: list };
 }
 function question(D, a, y, n) {
@@ -1826,7 +1852,7 @@ function calendarView(D) {
     "SMTWTFS".split("").forEach(function (d, i) { O += tx(PAD + (i + .5) * cw, y + 9, d, { s: 12.5, a: "middle", c: "#b8b0d6" }); });
     y += 14;
     var ev = C.ev || [], on = function (iso) { return ev.filter(function (e) { return e.d0 <= iso && iso < e.d1; }); };
-    var _loop_2 = function (i) {
+    var _loop_3 = function (i) {
         var d = new Date(first.getFullYear(), first.getMonth(), 1 - first.getDay() + i, 12), iso = isoOf(d), X = PAD + (i % 7) * cw, Y = y + Math.floor(i / 7) * ch, inM = d.getMonth() === first.getMonth(), td = iso === D.iso, sl = iso === sel, here = on(iso);
         if (td || sl)
             O += rr(X + cw / 2 - 17, Y, 34, ch - 2, 9, td ? "#ffb84f" : "none", sl ? ' stroke="#ffffff" stroke-width="2"' : "");
@@ -1839,7 +1865,7 @@ function calendarView(D) {
         hit(X, Y, cw, ch, { op: "calday", to: sl ? "" : iso }, MON[d.getMonth()] + " " + d.getDate() + (here.length ? ", " + here.length + (here.length === 1 ? " event" : " events") : ""));
     };
     for (var i = 0; i < wks * 7; i++) {
-        _loop_2(i);
+        _loop_3(i);
     }
     y += wks * ch + 2;
     var colw = (IN - 6) / 2;
@@ -1868,11 +1894,11 @@ function calendarView(D) {
         var d = ymd(iso), df = Math.round((d - t0) / 864e5), lab = (df === 0 ? "TODAY · " : df === 1 ? "TOMORROW · " : "") + DOW[d.getDay()].toUpperCase() + " " + (d.getMonth() + 1) + "/" + d.getDate();
         rows.push(row(20, function () { return h5(2, 14, lab, df === 0 ? "#ffb84f" : null); }, 2));
         var n = Math.max(1, me.length, her.length), none = function (x) { return rr(x, 0, colw, 42, 8, "rgba(255,255,255,.04)") + tx(x + 12, 26, "Nothing", { s: 13, c: "#9a93b8" }); };
-        var _loop_3 = function (i) {
+        var _loop_4 = function (i) {
             rows.push(row(42, function () { return (me[i] ? evCell(0, colw, me[i].k, me[i].c, me[i].t, me[i].s) : i ? "" : none(0)) + (her[i] ? evCell(colw + 6, colw, her[i].k, her[i].c, her[i].t, her[i].s, her[i].both) : i || !mi[iso] ? "" : none(colw + 6)); }));
         };
         for (var i = 0; i < n; i++) {
-            _loop_3(i);
+            _loop_4(i);
         }
     });
     if (C.ok === false)
@@ -1992,12 +2018,12 @@ function weatherView(D) {
         lo = Math.min(lo, num(d.temperature_2m_min[i]));
         hi = Math.max(hi, num(d.temperature_2m_max[i]));
     }
-    var _loop_4 = function (i) {
+    var _loop_5 = function (i) {
         var cy = y + (i - .5) * rh, a = num(d.temperature_2m_min[i]), b = num(d.temperature_2m_max[i]), bx = PAD + 152, bw = IN - 152 - 36, q = function (v) { return bx + (v - lo) / Math.max(1, hi - lo) * bw; }, p = num((d.precipitation_probability_max || [])[i]), g = grad("h", [[0, "#6cc3ff"], [1, "#ffc15a"]]);
         O += tx(PAD, cy + 5, i === 1 ? "Tmrw" : DOW[ymd(d.time[i]).getDay()], { s: 14.5, w: 700 }) + wxAt(num(d.weather_code[i]), true, PAD + 42, cy - 13, 26) + (p >= 20 ? tx(PAD + 74, cy + 4.8, p + "%", { s: 12.5, c: "#7cc8ff" }) : "") + tx(bx - 8, cy + 5, Math.round(a) + "°", { s: 14, a: "end", c: LT }) + rr(bx, cy - 3.5, bw, 7, 3.5, "#22364d") + g.d + rr(q(a), cy - 3.5, Math.max(7, q(b) - q(a)), 7, 3.5, g.u) + tx(W - PAD, cy + 5, Math.round(b) + "°", { s: 14, w: 700, a: "end" });
     };
     for (var i = 1; i <= k && i <= nD; i++) {
-        _loop_4(i);
+        _loop_5(i);
     }
     return { svg: done(), hits: HITS, list: null };
 }

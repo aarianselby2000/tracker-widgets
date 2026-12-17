@@ -12,7 +12,7 @@ src += rd("v122bars2.js") + "\n";
 // food icons, score icons, streak fire, supplement icons
 src += "var MK=" + cut(fx, "    const MK={", "\n    };", "MK").replace("    const MK=", "") + "};\n";
 src += "var RIC=" + cut(fx, "  const RIC={", "  const RFX=", "RIC").replace("  const RIC=", "") + "\n";
-src += cut(fx, "  const FIREC=", "  function hxStreakFire(", "fire").replace(/const /, "var ").replace("return '<svg viewBox=\"0 0 200 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\">'+o+'</svg>'+em}", "return o}") + "\n";
+src += cut(fx, "  const FIREC=", "  function hxStreakFire(", "fire").replace(/const /, "var ").replaceAll("return '<svg viewBox=\"0 0 200 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\">'+o+'</svg>'+em}", "return o}") + "\n";
 src += "var CK={" + cut(fx, "    cr:on=>", "    grip:on=>", "CK") + "vit:on=>" + cut(fx, "const CK={vit:on=>", "\n", "vit").replace("const CK={vit:on=>", "") + "};\n";
 // the study plant (21 stages) and the study flame
 src += "var PLANT=(function(){" + rd("grow_block.js") + "\nreturn drawWeek})();\n";
