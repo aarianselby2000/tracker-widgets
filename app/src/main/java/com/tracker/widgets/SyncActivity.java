@@ -29,6 +29,7 @@ public class SyncActivity extends Activity {
     private long start;
     private WebView web;
     private TextView status, action;
+    private android.animation.ObjectAnimator turn;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -41,6 +42,15 @@ public class SyncActivity extends Activity {
         w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         setContentView(R.layout.activity_sync);
         Bars.pad(findViewById(R.id.sync_root), false, true);   // above the gesture bar
+        Look.APP.dress(findViewById(R.id.sync_root));
+        findViewById(R.id.sync_card).setBackground(Look.APP.panel(this, 22));
+        TextView title = findViewById(R.id.sync_title);
+        Look.APP.title(title, title.getTextSize(), getResources().getDisplayMetrics().widthPixels);
+        // The icon's ring turns while it's syncing.
+        turn = android.animation.ObjectAnimator.ofFloat(findViewById(R.id.sync_ring), View.ROTATION, 0f, 360f);
+        turn.setDuration(1600);
+        turn.setInterpolator(new android.view.animation.LinearInterpolator());
+        turn.setRepeatCount(android.animation.ValueAnimator.INFINITE);
         status = findViewById(R.id.sync_status);
         action = findViewById(R.id.sync_action);
         findViewById(R.id.sync_close).setOnClickListener(v -> done(null, 0));
@@ -51,6 +61,7 @@ public class SyncActivity extends Activity {
         super.onResume();
         if (started) return;
         started = true;
+        turn.start();
         start = System.currentTimeMillis();
         Context app = getApplicationContext();
         WidgetData.prefs(app).edit().putLong("syncing_at", start).apply();
@@ -103,6 +114,7 @@ public class SyncActivity extends Activity {
     private void needSignIn() {
         if (finished) return;
         if (web != null) web.stopLoading();
+        turn.cancel();
         status.setText("To add what the widgets sent, the Tracker has to open. Sign in to Claude once in Tracker Widgets so Sync can do that here.");
         action.setText("Sign in");
         action.setVisibility(View.VISIBLE);
@@ -141,6 +153,7 @@ public class SyncActivity extends Activity {
     private void done(String msg, long delay) {
         if (finished) return;
         finished = true;
+        turn.cancel();
         Context app = getApplicationContext();
         WidgetData.prefs(app).edit().putLong("syncing_at", 0).apply();
         Widgets.updateAll(app);
@@ -151,6 +164,7 @@ public class SyncActivity extends Activity {
     @Override
     protected void onDestroy() {
         h.removeCallbacksAndMessages(null);
+        turn.cancel();
         if (web != null) { web.stopLoading(); web.destroy(); web = null; }
         WidgetData.prefs(getApplicationContext()).edit().putLong("syncing_at", 0).apply();
         super.onDestroy();

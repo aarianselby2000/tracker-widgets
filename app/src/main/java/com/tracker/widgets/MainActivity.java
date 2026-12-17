@@ -31,7 +31,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         setContentView(R.layout.activity_main);
-        Bars.pad(((android.view.ViewGroup) findViewById(android.R.id.content)).getChildAt(0), true, true);
+        Bars.pad(findViewById(R.id.app_root), true, true);
         url = findViewById(R.id.url);
         status = findViewById(R.id.status);
         texts = findViewById(R.id.texts);
@@ -49,6 +49,12 @@ public class MainActivity extends Activity {
         TextView upd = findViewById(R.id.update_status);
         upd.setText("Version " + Updater.installedName(this) + " (build " + Updater.installedVersion(this) + ")");
         tiles();
+        TextView ht = findViewById(R.id.home_title), st = findViewById(R.id.set_title);
+        Look.APP.title(ht, big(30), width() - dp(56 + 54));
+        Look.APP.title(st, big(25), width() - dp(58));
+        Look.APP.dress(findViewById(R.id.home_page));
+        Look.APP.dress(findViewById(R.id.settings_page));
+        page(R.id.home_page);
         findViewById(R.id.update).setOnClickListener(v -> Updater.check(this, upd));
         TextView show = findViewById(R.id.show_data);
         show.setOnClickListener(v -> {
@@ -284,7 +290,17 @@ public class MainActivity extends Activity {
         for (int p : new int[]{R.id.home_page, R.id.detail_page, R.id.settings_page}) findViewById(p).setVisibility(p == id ? View.VISIBLE : View.GONE);
         ((android.widget.ScrollView) findViewById(id)).scrollTo(0, 0);
         shown = id;
+        Look l = id == R.id.detail_page ? (Look) TILES[curTile][2] : Look.APP;
+        findViewById(R.id.app_root).setBackground(l.room(this));
+        getWindow().setStatusBarColor(l.bg);
+        getWindow().setNavigationBarColor(l.bg);
     }
+
+    /** A title size: grows with the font setting, up to a point. */
+    private float big(float sp) { return Math.min(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, getResources().getDisplayMetrics()), dp(sp * 1.3f)); }
+
+    /** How wide a page is inside its edges. */
+    private int width() { return getResources().getDisplayMetrics().widthPixels - dp(32); }
 
     @Override
     @SuppressWarnings("deprecation")
@@ -293,23 +309,23 @@ public class MainActivity extends Activity {
         super.onBackPressed();
     }
 
-    /** One tile: key, name, color, icon, settings section on its page (0 = none), what the widget shows, its widget, and a second widget (or null). */
+    /** One tile: key, name, look, drawing, settings section on its page (0 = none), what the widget shows, its widget, and a second widget (or null). */
     private static final Object[][] TILES = {
-            {"health", "Health", 0xFFEF6A6A, R.drawable.ic_health, R.id.sec_health,
+            {"health", "Health", Look.tile("health"), "t_health", R.id.sec_health,
                     "Today's bars for calories, protein, carbs, fat and caffeine, your water level (what you drank minus what was taken away, with your survival, functional and goal lines), what you ate with a score for each food, and your common foods to add again. Buttons for water, vitamins, creatine (10 g and 5 g), Add food and 📷. It also asks about photos Claude is not sure of, and splits shared receipts.\n\nSteps and active time aren't a widget: they go to the Tracker's Health section.", FoodWidget.class, null},
-            {"money", "Money", 0xFF55B981, R.drawable.ic_money, 0,
+            {"money", "Money", Look.tile("money"), "t_money", 0,
                     "Checking, savings and cash with their change since the 1st, your Mom and Dad cards, this month's spending against last month, and recent entries. Buttons for − Spent, ＋ Got and 📷.", MoneyWidget.class, null},
-            {"school", "School", 0xFF6B9CEC, R.drawable.ic_school, 0,
+            {"school", "School", Look.tile("school"), "t_school", 0,
                     "Your estimated GPA and each class's grade, then everything still due, soonest first.", DeadlinesWidget.class, null},
-            {"schedule", "Schedule", 0xFFE8BD34, R.drawable.ic_schedule, 0,
+            {"schedule", "Schedule", Look.tile("schedule"), "t_schedule", 0,
                     "You and Miranda's whole day side by side, 12a to 12a, with ‹ › for the rest of the week.\n\nSleep & Study is its own widget: last night and the week, study time by class, and the bed, wake and study buttons.", ScheduleWidget.class, SleepStudyWidget.class},
-            {"inbox", "Inbox", 0xFF5BB3F0, R.drawable.ic_inbox, R.id.sec_inbox,
+            {"inbox", "Inbox", Look.tile("inbox"), "t_inbox", R.id.sec_inbox,
                     "What the Tracker found in your email and texts, grouped by section, to add, split or skip with one tap. Sync on this widget also has the Tracker check for new ones.", InboxWidget.class, null},
-            {"screen", "Screen time", 0xFFA78BF0, R.drawable.ic_screen, R.id.sec_screen,
+            {"screen", "Screen time", Look.tile("screen"), "t_screen", R.id.sec_screen,
                     "Today's screen time against your limit, compared with yesterday, the last 7 days, and every app. 🔋 Battery flips it to battery use by app.", ScreenTimeWidget.class, null},
-            {"weather", "Weather", 0xFF5BB3F0, R.drawable.ic_weather, R.id.sec_weather,
+            {"weather", "Weather", Look.tile("weather"), "t_weather", R.id.sec_weather,
                     "Now and feels-like, rain alerts, what to wear, sunrise and sunset, the next hours and the coming days (from Open-Meteo).", WeatherWidget.class, null},
-            {"calendar", "Calendar", 0xFFF0AC55, R.drawable.ic_calendar, R.id.sec_calendar,
+            {"calendar", "Calendar", Look.tile("calendar"), "t_calendar", R.id.sec_calendar,
                     "The month with colored dots from your phone's calendars, and what's coming up beside Miranda's schedule. Tap a day to see just that day.", CalendarWidget.class, null},
     };
     private final java.util.Map<String, TextView> tileVals = new java.util.HashMap<>();
@@ -330,32 +346,33 @@ public class MainActivity extends Activity {
                 if (i > 0) rp.topMargin = dp(10);
                 box.addView(row, rp);
             }
-            int color = (int) t[2];
-            android.widget.LinearLayout tile = new android.widget.LinearLayout(this);
+            Look look = (Look) t[2];
+            android.widget.LinearLayout tile = new android.widget.LinearLayout(this), top = new android.widget.LinearLayout(this);
             tile.setOrientation(android.widget.LinearLayout.VERTICAL);
-            tile.setPadding(dp(14), dp(14), dp(14), dp(14));
-            tile.setMinimumHeight(dp(112));
-            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setColor((color & 0x00FFFFFF) | 0x24000000);
-            bg.setCornerRadius(dp(20));
-            tile.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((color & 0x00FFFFFF) | 0x44000000), bg, null));
-            ImageView ic = new ImageView(this);
-            ic.setImageResource((int) t[3]);
-            tile.addView(ic, new android.widget.LinearLayout.LayoutParams(dp(24), dp(24)));
+            tile.setPadding(dp(13), dp(11), dp(11), dp(12));
+            tile.setBackground(look.panel(this, 18));
+            tile.setForeground(look.press(this, 18));
+            top.setGravity(android.view.Gravity.CENTER_VERTICAL);
             TextView name = new TextView(this);
-            name.setText((String) t[1]);
-            name.setTextColor(0xFFE9EDF2);
-            name.setTextSize(16);
-            name.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-            android.widget.LinearLayout.LayoutParams np = new android.widget.LinearLayout.LayoutParams(-2, -2);
-            np.topMargin = dp(12);
-            tile.addView(name, np);
+            name.setText(((String) t[1]).toUpperCase(java.util.Locale.US));
+            android.graphics.Bitmap pic = Look.pic(this, (String) t[3], dp(42));
+            look.title(name, big(17), (width() - dp(10)) / 2 - dp(24 + 6) - (pic == null ? 0 : pic.getWidth()));
+            android.widget.FrameLayout left = new android.widget.FrameLayout(this);
+            left.addView(name, new android.widget.FrameLayout.LayoutParams(-2, -2));
+            top.addView(left, new android.widget.LinearLayout.LayoutParams(0, -2, 1));
+            ImageView ic = new ImageView(this);
+            ic.setImageBitmap(pic);
+            top.addView(ic, new android.widget.LinearLayout.LayoutParams(-2, dp(42)));
+            tile.addView(top);
             TextView val = new TextView(this);
-            val.setTextColor(0xFF9AA4B1);
-            val.setTextSize(13);
+            val.setTextColor(0xFFE9EDF2);
+            val.setTextSize(14);
             val.setMaxLines(2);
+            val.setMinLines(1);
             val.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            tile.addView(val);
+            android.widget.LinearLayout.LayoutParams vp = new android.widget.LinearLayout.LayoutParams(-1, -2);
+            vp.topMargin = dp(8);
+            tile.addView(val, vp);
             tileVals.put((String) t[0], val);
             final int idx = i;
             tile.setOnClickListener(v -> openTile(idx));
@@ -371,9 +388,13 @@ public class MainActivity extends Activity {
     private void openTile(int i) {
         curTile = i;
         Object[] t = TILES[i];
-        ((TextView) findViewById(R.id.det_title)).setText((String) t[1]);
-        ((TextView) findViewById(R.id.det_title)).setTextColor((int) t[2]);
-        ((ImageView) findViewById(R.id.det_icon)).setImageResource((int) t[3]);
+        Look look = (Look) t[2];
+        android.graphics.Bitmap pic = Look.pic(this, (String) t[3], dp(48));
+        TextView title = findViewById(R.id.det_title);
+        title.setText(((String) t[1]).toUpperCase(java.util.Locale.US));
+        look.title(title, big(25), width() - dp(58 + 8) - (pic == null ? 0 : pic.getWidth()));
+        ((ImageView) findViewById(R.id.det_icon)).setImageBitmap(pic);
+        look.dress(findViewById(R.id.detail_page));
         ((TextView) findViewById(R.id.det_desc)).setText((String) t[5]);
         for (int s : new int[]{R.id.sec_health, R.id.sec_inbox, R.id.sec_screen, R.id.sec_weather, R.id.sec_calendar})
             findViewById(s).setVisibility(s == (int) t[4] ? View.VISIBLE : View.GONE);

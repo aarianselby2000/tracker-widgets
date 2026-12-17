@@ -6,14 +6,11 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.LinearGradient;
 import android.graphics.Matrix;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -96,7 +93,7 @@ public class EntryActivity extends Activity {
         box.setPadding(dp(20), dp(18), dp(20), dp(12));
         box.setClipToPadding(false);   // the main button's glow
         scroll.addView(box);
-        scroll.setBackground(look.panel(this));
+        scroll.setBackground(look.panel(this, 22));
         scroll.setClipToOutline(true);
         setContentView(scroll, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -473,7 +470,7 @@ public class EntryActivity extends Activity {
                 t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
                 t.setTextColor(on ? look.on : look.label);
                 t.setPadding(dp(2), dp(10), dp(2), dp(10));
-                fit(t, (formWidth() - dp(40 + 6)) / 3 - dp(6));
+                Look.fit(t, (formWidth() - dp(40 + 6)) / 3 - dp(6));
                 if (on) t.setBackground(lit(9));
                 t.setSelected(on);
                 t.setOnClickListener(v -> { dir = d[0]; type = null; redraw[0].run(); });
@@ -758,21 +755,9 @@ public class EntryActivity extends Activity {
         row.setMinimumHeight(dp(SCENE));
         TextView t = new TextView(this);
         t.setText(title);
-        t.setMaxLines(1);
-        boolean tag = look == Look.HEALTH, typed = look == Look.MONEY;
-        float px = Math.min(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, typed ? 21 : 23, getResources().getDisplayMetrics()), dp(28));   // a big font setting still leaves room for close
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
-        t.setTypeface(typed ? mono : cond);
-        t.setLetterSpacing(typed ? .1f : .06f);
-        t.setTextColor(tag ? look.on : look.accent);
-        if (tag) {
-            t.setBackground(look.tag(this));
-            t.setPadding(dp(12), dp(4), dp(22), dp(5));
-        } else {
-            t.getPaint().setShader(new LinearGradient(0, 0, 0, px * 1.2f, look.light, look.accent, Shader.TileMode.CLAMP));
-        }
+        float px = Math.min(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 23, getResources().getDisplayMetrics()), dp(30));   // a big font setting still leaves room for close
         Bitmap drawn = pic == null ? null : Look.pic(this, pic, dp(SCENE));
-        fit(t, formWidth() - dp(40 + 6 + 44) - (drawn == null ? 0 : drawn.getWidth()) - t.getPaddingLeft() - t.getPaddingRight());
+        look.title(t, px, formWidth() - dp(40 + 6 + 44) - (drawn == null ? 0 : drawn.getWidth()));
         FrameLayout left = new FrameLayout(this);
         left.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.START));
         row.addView(left, weight(1, dp(6)));
@@ -797,24 +782,13 @@ public class EntryActivity extends Activity {
     /** How wide the form is (EntryTheme: 92% of the screen). */
     private int formWidth() { return Math.round(getResources().getDisplayMetrics().widthPixels * .92f); }
 
-    /** Makes a one-line text smaller until it fits (a narrow phone, or a big font setting). */
-    private static void fit(TextView t, int width) {
-        float px = t.getTextSize();
-        while (px > 10 && t.getPaint().measureText(t.getText().toString()) > width) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px -= 1);
-    }
-
     private EditText field(String hint, boolean multi) {
         EditText t = new EditText(this);
         t.setHint(hint);
         t.setHintTextColor(Look.alpha(look.muted, 0xA6));
         t.setTextColor(INK);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        StateListDrawable bg = new StateListDrawable();   // lights up while it's being typed in
-        GradientDrawable on = round(SUNK, look.accent, 11);
-        on.setStroke(dp(2), look.accent);
-        bg.addState(new int[]{android.R.attr.state_focused}, on);
-        bg.addState(new int[]{}, round(SUNK, look.tint(0x55), 11));
-        t.setBackground(bg);
+        t.setBackground(look.field(this));
         t.setPadding(dp(14), dp(12), dp(14), dp(12));
         if (multi) {
             t.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -948,13 +922,7 @@ public class EntryActivity extends Activity {
         return b;
     }
 
-    private GradientDrawable round(int fill, int stroke, int radius) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(fill);
-        g.setCornerRadius(dp(radius));
-        g.setStroke(dp(1), stroke);
-        return g;
-    }
+    private GradientDrawable round(int fill, int stroke, int radius) { return Look.round(this, fill, stroke, radius); }
 
     /** What's picked: the section's color, lighter to the right. */
     private GradientDrawable lit(int radius) {

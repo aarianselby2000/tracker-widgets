@@ -1,5 +1,6 @@
 // Draws the app icon (5.10) and writes it as Android vector drawables.
-//   node icon.js                  writes res/drawable/ic_launcher_bg.xml, ic_launcher_fg.xml and ic_launcher_mono.xml
+//   node icon.js                  writes res/drawable/ic_launcher_bg.xml, ic_launcher_fg.xml and ic_launcher_mono.xml,
+//                                 and its parts for inside the app: ic_mark.xml, ic_ring.xml and ic_flame.xml
 //   node icon.js preview out.html shows it cut the way launchers cut it, at several sizes
 // 108 units wide; launchers show the middle 72 and anything outside the middle 66 can be cut off.
 const fs = require("fs"), path = require("path");
@@ -41,11 +42,11 @@ function ring() {
 function mono(of) { return of.filter(q => q.a == null && !(q.g && q.g.t === "r")).map(q => ({ d: q.d, f: q.f || q.g ? "#ffffffff" : null, s: q.s || q.sg ? "#ffffffff" : null, w: q.w })); }
 
 const argb = (c, a) => { c = c.replace("#", ""); if (c.length === 6) c = "ff" + c; if (a != null) c = ("0" + Math.round(parseInt(c.slice(0, 2), 16) * a).toString(16)).slice(-2) + c.slice(2); return "#" + c.toUpperCase(); };
-function vector(shapes, note) {
+function vector(shapes, note, crop) {   // crop: only what launchers show, for use inside the app
   const gr = (g, at) => '\n        <aapt:attr name="android:' + at + '"><gradient ' + (g.t === "l" ? 'android:type="linear" android:startX="' + n(g.x1) + '" android:startY="' + n(g.y1) + '" android:endX="' + n(g.x2) + '" android:endY="' + n(g.y2) + '"' : 'android:type="radial" android:centerX="' + n(g.x) + '" android:centerY="' + n(g.y) + '" android:gradientRadius="' + n(g.r) + '"') + ">" + g.c.map(c => '<item android:offset="' + c[0] + '" android:color="' + argb(c[1]) + '" />').join("") + "</gradient></aapt:attr>";
-  return '<?xml version="1.0" encoding="utf-8"?>\n<!-- ' + note + " Made by art/icon.js. -->\n" + '<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">\n' +
+  return '<?xml version="1.0" encoding="utf-8"?>\n<!-- ' + note + " Made by art/icon.js. -->\n" + '<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="' + (crop ? 72 : 108) + 'dp" android:height="' + (crop ? 72 : 108) + 'dp" android:viewportWidth="' + (crop ? 72 : 108) + '" android:viewportHeight="' + (crop ? 72 : 108) + '">\n' + (crop ? '    <group android:translateX="-18" android:translateY="-18">\n' : "") +
     shapes.map(q => { const line = q.s || q.sg ? ' android:strokeWidth="' + q.w + '" android:strokeLineCap="' + (q.w < 1 ? "butt" : "round") + '" android:strokeLineJoin="round"' : ""; const kids = (q.g ? gr(q.g, "fillColor") : "") + (q.sg ? gr(q.sg, "strokeColor") : "");
-      return "    <path" + (q.f ? ' android:fillColor="' + argb(q.f, q.a) + '"' : "") + (q.s ? ' android:strokeColor="' + argb(q.s, q.a) + '"' : "") + line + ' android:pathData="' + q.d + '"' + (kids ? ">" + kids + "\n    </path>" : " />"); }).join("\n") + "\n</vector>\n";
+      return "    <path" + (q.f ? ' android:fillColor="' + argb(q.f, q.a) + '"' : "") + (q.s ? ' android:strokeColor="' + argb(q.s, q.a) + '"' : "") + line + ' android:pathData="' + q.d + '"' + (kids ? ">" + kids + "\n    </path>" : " />"); }).join("\n") + (crop ? "\n    </group>" : "") + "\n</vector>\n";
 }
 let U = 0;
 function svg(shapes, size, extra) {
@@ -60,5 +61,7 @@ if (process.argv[2] === "preview") {
 } else {
   const R = path.join(__dirname, "../app/src/main/res/drawable/"), w = (f, s) => fs.writeFileSync(R + f, s);
   w("ic_launcher_bg.xml", vector(back(), "Behind the app icon: the Tracker's dark grid.")); w("ic_launcher_fg.xml", vector(PICK(), NOTE)); w("ic_launcher_mono.xml", vector(mono(PICK()), "The app icon in one color, for themed icons."));
+  const all = PICK(), k = all.findIndex(q => q.d.indexOf("M54,54m") === 0);   // the ring's parts come first, then the flame's glow
+  w("ic_mark.xml", vector(all, "The app icon without its background.", 1)); w("ic_ring.xml", vector(all.slice(0, k), "The icon's ring: turns while the widgets sync.", 1)); w("ic_flame.xml", vector(all.slice(k), "The icon's flame.", 1));
   console.log("icon written");
 }
