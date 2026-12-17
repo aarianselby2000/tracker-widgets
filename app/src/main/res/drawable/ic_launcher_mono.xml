@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 4.9 icon: the same four tiles in one color, for themed icons. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFFFF" android:pathData="M31,23h13a8,8 0 0 1 8,8v13a8,8 0 0 1 -8,8h-13a8,8 0 0 1 -8,-8v-13a8,8 0 0 1 8,-8z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M64,23h13a8,8 0 0 1 8,8v13a8,8 0 0 1 -8,8h-13a8,8 0 0 1 -8,-8v-13a8,8 0 0 1 8,-8z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M31,56h13a8,8 0 0 1 8,8v13a8,8 0 0 1 -8,8h-13a8,8 0 0 1 -8,-8v-13a8,8 0 0 1 8,-8z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M64,56h13a8,8 0 0 1 8,8v13a8,8 0 0 1 -8,8h-13a8,8 0 0 1 -8,-8v-13a8,8 0 0 1 8,-8z" />
+<!-- The app icon in one color, for themed icons. Made by art/icon.js. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M38.62,31.2A27.5,27.5 0 0 1 69.38,31.2" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M76.8,38.62A27.5,27.5 0 0 1 76.8,69.38" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M69.38,76.8A27.5,27.5 0 0 1 38.62,76.8" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M31.2,69.38A27.5,27.5 0 0 1 31.2,38.62" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,70.76C44.06,70.76 41.22,62.24 44.06,55.14C46.19,50.02 50.45,48.04 49.74,40.94C49.31,38.95 49.46,37.81 49.74,36.68C54.71,39.52 57.55,43.78 57.12,48.89C59.68,50.31 60.53,48.04 60.25,45.2C65.36,50.02 66.5,56.56 65.08,61.67C63.66,67.35 59.4,70.76 54,70.76z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,70.76C49.17,70.76 46.9,67.06 48.04,63.09C49.03,59.96 51.73,58.54 51.73,54.57C55.42,56.84 56.84,59.68 56.56,62.52C57.98,61.38 58.83,59.96 58.83,58.26C61.67,61.1 62.24,64.51 61.1,67.06C59.96,69.62 57.41,70.76 54,70.76z" />
 </vector>

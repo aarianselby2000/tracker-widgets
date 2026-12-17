@@ -6,10 +6,14 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -47,13 +51,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The forms the widgets open, styled like the Tracker: Add food (or a photo of food, a label or a receipt, shared or not),
+ * The forms the widgets open, each in its section's look (see Look): Add food (or a photo of food, a label or a receipt, shared or not),
  * an answer typed to a question about a photo, Add entry (Money's own fields, or a receipt photo) and Quick add (Inbox).
  */
 public class EntryActivity extends Activity {
-    // The Tracker's dark theme.
-    static final int INK = 0xFFE9EDF2, MUTED = 0xFF9AA4B1, SUNK = 0xFF12171D, LINE = 0xFF2A313B, CHIP = 0xFF232A33, ON = 0xFF12161B;
-    static final int HEALTH = 0xFFEF6A6A, MONEY = 0xFF55B981, INBOX = 0xFF5BB3F0;
+    static final int INK = 0xFFE9EDF2, SUNK = 0x66000000;
 
     static final List<String> CATS = Arrays.asList("Food", "Supplies", "Gifts", "Fun", "Bill");
     static final List<String> INCOME = Arrays.asList("Paycheck", "From family", "Paid back", "Financial aid", "Refund", "Gift received", "Other income");
@@ -64,8 +66,8 @@ public class EntryActivity extends Activity {
 
     private LinearLayout box;
     private String mode;
-    private int accent;
-    private Typeface cond;
+    private Look look;                      // the section's colors
+    private Typeface cond, mono;
 
     // photo state
     private String photoB64;
@@ -81,16 +83,21 @@ public class EntryActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle b) {
-        super.onCreate(b);
         mode = getIntent().getStringExtra("mode");
         if (mode == null) mode = "food";
-        accent = mode.equals("money") ? MONEY : mode.equals("quick") ? INBOX : mode.startsWith("study") ? 0xFF3EC2AC : HEALTH;
+        look = Look.of(mode);
+        setTheme(look == Look.MONEY ? R.style.EntryTheme_Money : look == Look.INBOX ? R.style.EntryTheme_Inbox : look == Look.STUDY ? R.style.EntryTheme_Study : R.style.EntryTheme);   // the cursor and the date and time pickers
+        super.onCreate(b);
         cond = Typeface.create("sans-serif-condensed", Typeface.BOLD);
+        mono = Typeface.create("monospace", Typeface.BOLD);
         ScrollView scroll = new ScrollView(this);
         box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(20), dp(18), dp(20), dp(18));
+        box.setPadding(dp(20), dp(18), dp(20), dp(12));
+        box.setClipToPadding(false);   // the main button's glow
         scroll.addView(box);
+        scroll.setBackground(look.panel(this));
+        scroll.setClipToOutline(true);
         setContentView(scroll, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -102,7 +109,7 @@ public class EntryActivity extends Activity {
             shared = b.getBoolean("shared");
         }
         if (!WidgetData.canSend(this)) {
-            header("SET UP FIRST", R.drawable.ic_inbox);
+            header("SET UP FIRST", null);
             note("Open the Tracker Widgets app and paste your phone link, then try again.");
             primary("OK", this::finish);
             return;
@@ -129,7 +136,7 @@ public class EntryActivity extends Activity {
     // ---------- Health: Add food ----------
 
     private void food() {
-        header("ADD FOOD", R.drawable.ic_health);
+        header("ADD FOOD", "food");
         mainText = field(FOOD_HINT, true);
         textOnly.add(hint("Logged at this time. The Tracker estimates calories and nutrients the next time it's open."));
         photoSection("Or a photo of the food, a nutrition label or a receipt");
@@ -163,7 +170,7 @@ public class EntryActivity extends Activity {
     // ---------- Health: an answer typed to a question about a photo ----------
 
     private void ask() {
-        header("YOUR ANSWER", R.drawable.ic_health);
+        header("YOUR ANSWER", "ask");
         String id = getIntent().getStringExtra("ask"), q = getIntent().getStringExtra("q");
         note(q == null || q.isEmpty() ? "What was it?" : q);
         mainText = field("e.g. chicken, with extra sauce", true);
@@ -278,7 +285,7 @@ public class EntryActivity extends Activity {
     }
 
     private void studyStart() {
-        header("START STUDYING", R.drawable.ic_schedule);
+        header("START STUDYING", "study");
         hint("What are you working on? Pick the class and assignment, or type it. Working on more than one? Add another.");
         EditText other = pairPicker();
         hint("Starts now. The Tracker saves it the next time it's open (or on ⟳ Sync).");
@@ -295,7 +302,7 @@ public class EntryActivity extends Activity {
     private static String clock12(String hm) { int m = mins(hm), h = m / 60 % 12; return (h == 0 ? 12 : h) + ":" + String.format(java.util.Locale.US, "%02d", m % 60) + (m >= 720 ? " PM" : " AM"); }
 
     private void studyDone() {
-        header("DONE STUDYING", R.drawable.ic_schedule);
+        header("DONE STUDYING", "study");
         // When it started (the Tracker's, or a start sent from this phone it hasn't saved yet) and what it was for; stopped: now.
         JSONObject s = WidgetData.w(this).optJSONObject("s"), st = s != null ? s.optJSONObject("st") : null;
         String start = st != null ? st.optString("start") : "";
@@ -315,21 +322,15 @@ public class EntryActivity extends Activity {
         times[0] = start.matches("\\d{1,2}:\\d{2}") ? hhmm(mins(start)) : hhmm(nowMin - 60);
         times[1] = hhmm(nowMin);
         label("WHEN · TAP A TIME TO CHANGE IT");
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
+        Flow row = new Flow(this);
         box.addView(row, full());
-        TextView sb = chip("", true), eb = chip("", true);
-        TextView len = new TextView(this);
-        len.setTextColor(MUTED);
-        len.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gap.leftMargin = dp(8);
+        TextView sb = tinted("", 0), eb = tinted("", 0), len = new TextView(this);
+        len.setTextColor(look.label);
+        len.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        len.setPadding(dp(4), dp(8), 0, dp(8));
         row.addView(sb);
-        row.addView(eb, gap);
-        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gl.leftMargin = dp(10);
-        gl.gravity = Gravity.CENTER_VERTICAL;
-        row.addView(len, gl);
+        row.addView(eb);
+        row.addView(len);
         Runnable show = () -> {
             sb.setText("Started " + clock12(times[0]));
             eb.setText("Stopped " + clock12(times[1]));
@@ -376,7 +377,7 @@ public class EntryActivity extends Activity {
     // ---------- Inbox: Quick add ----------
 
     private void quick() {
-        header("QUICK ADD", R.drawable.ic_inbox);
+        header("QUICK ADD", "quick");
         mainText = field("A plan, a purchase, an assignment, food… e.g. dinner with Sam Fri 7pm", true);
         hint("Claude sorts it into the right section the next time the Tracker checks, and it shows up in the Inbox widget to add with one tap.");
         primary("Send to the Inbox", () -> {
@@ -392,31 +393,60 @@ public class EntryActivity extends Activity {
     private String dir = "out", type = "Food", card = "Self";
 
     private void money(String dir0) {
-        header("ADD ENTRY", R.drawable.ic_money);
+        ImageView scene = header("ADD ENTRY", dir0 == null ? "out" : dir0);
         JSONObject m = WidgetData.w(this).optJSONObject("m");
         List<String> cats = list(m, "cats", CATS), income = list(m, "income", INCOME), moves = list(m, "moves", MOVES);
         dir = dir0 == null ? "out" : dir0;
 
-        Flow seg = new Flow(this);
+        LinearLayout seg = new LinearLayout(this);   // Spent | Received | Moved, like the Tracker's form
+        seg.setBackground(round(SUNK, look.tint(0x55), 11));
+        seg.setPadding(dp(3), dp(3), dp(3), dp(3));
         String[][] dirs = {{"out", "− Spent"}, {"in", "＋ Received"}, {"move", "⇄ Moved"}};
-        box.addView(seg, full());
+        LinearLayout.LayoutParams sl = full();
+        sl.topMargin = dp(14);
+        box.addView(seg, sl);
         manualOnly.add(seg);
 
-        TextView dateChip = chip("", true);
-        Runnable showDate = () -> dateChip.setText("📅  " + (date.equals(LocalDate.now()) ? "Today, " : "") + date.format(DateTimeFormatter.ofPattern("EEE MMM d", Locale.US)));
+        // the amount, on a receipt, with the day it was
+        LinearLayout slip = new LinearLayout(this), top = new LinearLayout(this), sum = new LinearLayout(this);
+        slip.setOrientation(LinearLayout.VERTICAL);
+        slip.setBackground(look.receipt(this));
+        slip.setPadding(dp(14), dp(10), dp(10), dp(12));
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView al = small("AMOUNT"), dateChip = tinted("", R.drawable.ic_calendar);
+        Runnable showDate = () -> dateChip.setText((date.equals(LocalDate.now()) ? "Today, " : "") + date.format(DateTimeFormatter.ofPattern("EEE MMM d", Locale.US)));
         showDate.run();
-        dateChip.setOnClickListener(v -> new DatePickerDialog(this, android.R.style.Theme_Material_Dialog, (dp, y, mo, d) -> { date = LocalDate.of(y, mo + 1, d); showDate.run(); },
+        dateChip.setOnClickListener(v -> new DatePickerDialog(this, (dp, y, mo, d) -> { date = LocalDate.of(y, mo + 1, d); showDate.run(); },
                 date.getYear(), date.getMonthValue() - 1, date.getDayOfMonth()).show());
-        LinearLayout.LayoutParams dl = wrap();
-        dl.topMargin = dp(10);
-        box.addView(dateChip, dl);
-        manualOnly.add(dateChip);
-
-        EditText amount = field("Amount ($)", false);
+        al.measure(0, 0);
+        dateChip.measure(0, 0);
+        if (al.getMeasuredWidth() + dateChip.getMeasuredWidth() > formWidth() - dp(40 + 24 + 12)) { top.setOrientation(LinearLayout.VERTICAL); top.setGravity(Gravity.START); top.addView(al); top.addView(dateChip, wrap()); }   // no room side by side
+        else { top.addView(al, weight(1, dp(8))); top.addView(dateChip); }
+        slip.addView(top, full());
+        sum.setGravity(Gravity.CENTER_VERTICAL);
+        TextView dollar = new TextView(this);
+        dollar.setText("$");
+        dollar.setTypeface(mono);
+        dollar.setTextColor(look.accent);
+        dollar.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32);
+        sum.addView(dollar);
+        EditText amount = new EditText(this);
+        amount.setHint("0.00");
+        amount.setContentDescription("Amount in dollars");
+        amount.setHintTextColor(look.tint(0x66));
+        amount.setTextColor(0xFFFFF3CF);
+        amount.setSingleLine(true);
         amount.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        amount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        amount.setTypeface(cond);
-        manualOnly.add(amount);
+        amount.setTypeface(mono);
+        amount.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32);
+        amount.setBackground(null);
+        amount.setPadding(dp(8), dp(2), dp(4), dp(2));
+        sum.addView(amount, weight(1, 0));
+        slip.addView(sum, full());
+        LinearLayout.LayoutParams pl = full();
+        pl.topMargin = dp(12);
+        box.addView(slip, pl);
+        manualOnly.add(slip);
         EditText source = field("Description, e.g. Chick Fil A", false);
         source.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         manualOnly.add(source);
@@ -434,16 +464,28 @@ public class EntryActivity extends Activity {
         redraw[0] = () -> {
             seg.removeAllViews();
             for (String[] d : dirs) {
-                TextView t = chip(d[1], d[0].equals(dir));
+                boolean on = d[0].equals(dir);
+                TextView t = new TextView(this);
+                t.setText(d[1]);
+                t.setGravity(Gravity.CENTER);
+                t.setMaxLines(1);
+                t.setTypeface(Typeface.DEFAULT_BOLD);
+                t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+                t.setTextColor(on ? look.on : look.label);
+                t.setPadding(dp(2), dp(10), dp(2), dp(10));
+                fit(t, (formWidth() - dp(40 + 6)) / 3 - dp(6));
+                if (on) t.setBackground(lit(9));
+                t.setSelected(on);
                 t.setOnClickListener(v -> { dir = d[0]; type = null; redraw[0].run(); });
-                seg.addView(t);
+                seg.addView(t, weight(1, 0));
             }
+            scene.setImageBitmap(Look.pic(this, photoB64 != null ? "out" : dir, dp(SCENE)));
             List<String> opts = dir.equals("in") ? income : dir.equals("move") ? moves : cats;
             if (type == null || !opts.contains(type)) type = dir.equals("in") ? opts.get(opts.size() - 1) : opts.get(0);
             typeLabel.setText(dir.equals("in") ? "TYPE" : dir.equals("move") ? "MOVE" : "CATEGORY");
             types.removeAllViews();
             for (String o : opts) {
-                TextView t = chip(o, o.equals(type));
+                TextView t = chip(o, o.equals(type), Look.pic(this, "MI_" + o, dp(20)) != null ? "MI_" + o : dir.equals("in") ? "MI_Other income" : "MI_Supplies");
                 t.setOnClickListener(v -> { type = o; redraw[0].run(); });
                 types.addView(t);
             }
@@ -456,7 +498,7 @@ public class EntryActivity extends Activity {
             cards.removeAllViews();
             for (int i = 0; i < CARD_VALUES.length; i++) {
                 String val = CARD_VALUES[i];
-                TextView t = chip(CARD_LABELS[i], val.equals(card));
+                TextView t = chip(CARD_LABELS[i], val.equals(card), "card_" + val);
                 t.setOnClickListener(v -> { card = val; pay = val; redraw[0].run(); });
                 cards.addView(t);
             }
@@ -484,7 +526,6 @@ public class EntryActivity extends Activity {
 
     private void photoSection(String title) {
         TextView l = label(title.toUpperCase(Locale.US));
-        l.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.addView(iconButton("Take photo", R.drawable.ic_camera, v -> takePhoto()), weight(1, dp(6)));
@@ -501,10 +542,11 @@ public class EntryActivity extends Activity {
         FrameLayout frame = new FrameLayout(this);
         preview = new ImageView(this);
         preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        preview.setBackground(round(SUNK, LINE, 12));
+        preview.setBackground(round(SUNK, look.tint(0x55), 12));
         preview.setClipToOutline(true);
         frame.addView(preview, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(170)));
         TextView remove = chip("✕  Remove", false);
+        remove.setBackground(round(Look.alpha(look.bg, 0xE6), look.tint(0x88), 18));
         remove.setOnClickListener(v -> { photoB64 = null; photoBox.setVisibility(View.GONE); if (moneyRedraw != null) moneyRedraw.run(); foodLayout(); });
         FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
         rp.setMargins(0, dp(8), dp(8), 0);
@@ -513,18 +555,16 @@ public class EntryActivity extends Activity {
         fl.topMargin = dp(10);
         photoBox.addView(frame, fl);
         photoMsg = new TextView(this);
-        photoMsg.setTextColor(MUTED);
-        photoMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        photoBox.addView(photoMsg, full());
+        photoMsg.setTextColor(look.muted);
+        photoMsg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        LinearLayout.LayoutParams ml = full();
+        ml.topMargin = dp(6);
+        photoBox.addView(photoMsg, ml);
         if (mode.equals("food")) {
             photoBox.addView(sharedRow = sharedRow());
-            TextView pl = new TextView(this);
-            pl.setText("PAID WITH (FOR A RECEIPT)");
-            pl.setTypeface(cond);
-            pl.setTextColor(MUTED);
-            pl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            TextView pl = small("PAID WITH (FOR A RECEIPT)");
             LinearLayout.LayoutParams pll = full();
-            pll.topMargin = dp(8);
+            pll.topMargin = dp(12);
             photoBox.addView(pl, pll);
             payRow = new Flow(this);
             photoBox.addView(payRow, full());
@@ -540,7 +580,7 @@ public class EntryActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(round(SUNK, LINE, 12));
+        row.setBackground(round(look.tint(0x1A), look.tint(0x40), 12));
         row.setPadding(dp(14), dp(10), dp(12), dp(10));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
@@ -550,15 +590,15 @@ public class EntryActivity extends Activity {
         a.setTypeface(Typeface.DEFAULT_BOLD);
         a.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         b.setText("Asks what was yours on the receipt before anything is logged");
-        b.setTextColor(MUTED);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        b.setTextColor(look.muted);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         words.addView(a);
         words.addView(b);
         row.addView(words, weight(1, dp(10)));
         android.widget.Switch s = new android.widget.Switch(this);
         s.setChecked(shared);
-        s.setThumbTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{accent, 0xFFB7BFCA}));
-        s.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{withAlpha(accent, 0x88), 0xFF3A434F}));
+        s.setThumbTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{look.accent, 0xFFB7BFCA}));
+        s.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{look.tint(0x88), 0x44FFFFFF}));
         s.setContentDescription("Shared meal");
         s.setOnCheckedChangeListener((v, on) -> shared = on);
         row.addView(s);
@@ -575,7 +615,7 @@ public class EntryActivity extends Activity {
         String[] vals = {"Self", "Mom", "Dad", "Cash", "skip"}, labels = {"My card", "Mom", "Dad", "Cash", "Not in Money"};
         for (int i = 0; i < vals.length; i++) {
             String val = vals[i];
-            TextView t = chip(labels[i], val.equals(pay));
+            TextView t = chip(labels[i], val.equals(pay), "card_" + val);
             t.setOnClickListener(v -> { pay = val; drawPay(); });
             payRow.addView(t);
         }
@@ -708,43 +748,73 @@ public class EntryActivity extends Activity {
 
     // ---------- the Tracker's look ----------
 
-    private void header(String title, int icon) {
+    private static final int SCENE = 44;   // dp: how tall the drawing beside a title is
+
+    /** The title the way its section writes it (Health's slanted tag, Money's typed gold), a drawing, and close. Returns the drawing. */
+    private ImageView header(String title, String pic) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(round(soft(accent), withAlpha(accent, 0x55), 10));
-        ImageView iv = new ImageView(this);
-        iv.setImageResource(icon);
-        FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER);
-        badge.addView(iv, ip);
-        row.addView(badge, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        row.setMinimumHeight(dp(SCENE));
         TextView t = new TextView(this);
         t.setText(title);
-        t.setTypeface(cond);
-        t.setTextColor(accent);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        t.setLetterSpacing(0.06f);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        tl.leftMargin = dp(12);
-        row.addView(t, tl);
+        t.setMaxLines(1);
+        boolean tag = look == Look.HEALTH, typed = look == Look.MONEY;
+        float px = Math.min(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, typed ? 21 : 23, getResources().getDisplayMetrics()), dp(28));   // a big font setting still leaves room for close
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
+        t.setTypeface(typed ? mono : cond);
+        t.setLetterSpacing(typed ? .1f : .06f);
+        t.setTextColor(tag ? look.on : look.accent);
+        if (tag) {
+            t.setBackground(look.tag(this));
+            t.setPadding(dp(12), dp(4), dp(22), dp(5));
+        } else {
+            t.getPaint().setShader(new LinearGradient(0, 0, 0, px * 1.2f, look.light, look.accent, Shader.TileMode.CLAMP));
+        }
+        Bitmap drawn = pic == null ? null : Look.pic(this, pic, dp(SCENE));
+        fit(t, formWidth() - dp(40 + 6 + 44) - (drawn == null ? 0 : drawn.getWidth()) - t.getPaddingLeft() - t.getPaddingRight());
+        FrameLayout left = new FrameLayout(this);
+        left.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.START));
+        row.addView(left, weight(1, dp(6)));
+        ImageView scene = new ImageView(this);
+        if (drawn != null) scene.setImageBitmap(drawn);
+        row.addView(scene, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(SCENE)));
         TextView x = new TextView(this);
         x.setText("✕");
-        x.setTextColor(MUTED);
-        x.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        x.setPadding(dp(10), dp(4), dp(4), dp(4));
+        x.setContentDescription("Close");
+        x.setGravity(Gravity.CENTER);
+        x.setTextColor(look.label);
+        x.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        x.setBackground(round(look.tint(0x1A), look.tint(0x40), 17));
         x.setOnClickListener(v -> finish());
-        row.addView(x);
+        LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(dp(34), dp(34));
+        xl.leftMargin = dp(10);
+        row.addView(x, xl);
         box.addView(row, full());
+        return scene;
+    }
+
+    /** How wide the form is (EntryTheme: 92% of the screen). */
+    private int formWidth() { return Math.round(getResources().getDisplayMetrics().widthPixels * .92f); }
+
+    /** Makes a one-line text smaller until it fits (a narrow phone, or a big font setting). */
+    private static void fit(TextView t, int width) {
+        float px = t.getTextSize();
+        while (px > 10 && t.getPaint().measureText(t.getText().toString()) > width) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px -= 1);
     }
 
     private EditText field(String hint, boolean multi) {
         EditText t = new EditText(this);
         t.setHint(hint);
-        t.setHintTextColor(0xFF6B7380);
+        t.setHintTextColor(Look.alpha(look.muted, 0xA6));
         t.setTextColor(INK);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        t.setBackground(round(SUNK, LINE, 10));
+        StateListDrawable bg = new StateListDrawable();   // lights up while it's being typed in
+        GradientDrawable on = round(SUNK, look.accent, 11);
+        on.setStroke(dp(2), look.accent);
+        bg.addState(new int[]{android.R.attr.state_focused}, on);
+        bg.addState(new int[]{}, round(SUNK, look.tint(0x55), 11));
+        t.setBackground(bg);
         t.setPadding(dp(14), dp(12), dp(14), dp(12));
         if (multi) {
             t.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -757,13 +827,19 @@ public class EntryActivity extends Activity {
         return t;
     }
 
-    private TextView label(String s) {
+    /** A small heading. */
+    private TextView small(String s) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTypeface(cond);
-        t.setTextColor(MUTED);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        t.setLetterSpacing(0.06f);
+        t.setTextColor(look.label);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        t.setLetterSpacing(0.07f);
+        return t;
+    }
+
+    private TextView label(String s) {
+        TextView t = small(s);
         LinearLayout.LayoutParams lp = full();
         lp.topMargin = dp(14);
         box.addView(t, lp);
@@ -773,10 +849,10 @@ public class EntryActivity extends Activity {
     private TextView hint(String s) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextColor(MUTED);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        t.setTextColor(look.muted);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         LinearLayout.LayoutParams lp = full();
-        lp.topMargin = dp(6);
+        lp.topMargin = dp(7);
         box.addView(t, lp);
         return t;
     }
@@ -785,20 +861,48 @@ public class EntryActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextColor(INK);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         LinearLayout.LayoutParams lp = full();
         lp.topMargin = dp(12);
         box.addView(t, lp);
     }
 
-    private TextView chip(String text, boolean on) {
+    private TextView chip(String text, boolean on) { return chip(text, on, null); }
+
+    /** A pill to pick: lit when it's the one picked, with a small drawing if it has one. */
+    private TextView chip(String text, boolean on, String pic) {
         TextView t = new TextView(this);
         t.setText(text);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextColor(on ? accent : INK);
-        t.setBackground(round(on ? soft(accent) : CHIP, on ? accent : CHIP, 18));
-        t.setPadding(dp(13), dp(8), dp(13), dp(8));
+        t.setTextColor(on ? look.on : INK);
+        t.setBackground(on ? lit(18) : round(look.tint(0x17), look.tint(0x3D), 18));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setSelected(on);
+        Bitmap b = pic == null ? null : Look.pic(this, pic, dp(pic.startsWith("card_") && !pic.endsWith("Cash") ? 15 : 20));
+        if (b != null) {
+            BitmapDrawable d = new BitmapDrawable(getResources(), b);
+            d.setBounds(0, 0, b.getWidth(), b.getHeight());
+            t.setCompoundDrawables(d, null, null, null);
+            t.setCompoundDrawablePadding(dp(7));
+            t.setMinHeight(dp(36));
+        }
+        t.setPadding(dp(b != null ? 10 : 13), dp(b != null ? 6 : 8), dp(13), dp(b != null ? 6 : 8));
+        return t;
+    }
+
+    /** A pill that opens something (a date or a time). */
+    private TextView tinted(String text, int icon) {
+        TextView t = chip(text, false);
+        t.setTextColor(look.light);
+        t.setBackground(round(look.tint(0x2E), look.tint(0x77), 18));
+        if (icon != 0) {
+            Drawable d = getDrawable(icon).mutate();
+            d.setTint(look.light);
+            d.setBounds(0, 0, dp(16), dp(16));
+            t.setCompoundDrawables(d, null, null, null);
+            t.setCompoundDrawablePadding(dp(6));
+        }
         return t;
     }
 
@@ -806,37 +910,40 @@ public class EntryActivity extends Activity {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.HORIZONTAL);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(round(soft(accent), withAlpha(accent, 0x66), 10));
-        b.setPadding(dp(8), dp(11), dp(8), dp(11));
+        b.setBackground(round(look.tint(0x2E), look.tint(0x66), 11));
+        b.setPadding(dp(8), dp(12), dp(8), dp(12));
         ImageView iv = new ImageView(this);
         iv.setImageResource(icon);
-        iv.setColorFilter(accent);
-        b.addView(iv, new LinearLayout.LayoutParams(dp(18), dp(18)));
+        iv.setColorFilter(look.accent);
+        b.addView(iv, new LinearLayout.LayoutParams(dp(20), dp(20)));
         TextView t = new TextView(this);
         t.setText(text);
-        t.setTextColor(accent);
+        t.setTextColor(look.light);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         LinearLayout.LayoutParams tl = wrap();
-        tl.leftMargin = dp(7);
+        tl.leftMargin = dp(8);
         b.addView(t, tl);
         b.setOnClickListener(go);
         return b;
     }
 
     private TextView primary(String text, Go go) {
+        boolean caps = look == Look.HEALTH;
         TextView b = new TextView(this);
         b.setText(text);
         b.setGravity(Gravity.CENTER);
-        b.setTextColor(ON);
-        b.setTypeface(cond);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        b.setLetterSpacing(0.04f);
-        b.setBackground(round(accent, accent, 12));
-        b.setPadding(0, dp(13), 0, dp(13));
+        b.setTextColor(look.on);
+        b.setTypeface(caps ? cond : Typeface.DEFAULT_BOLD);
+        b.setAllCaps(caps);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, caps ? 19 : 17);
+        if (caps) b.setLetterSpacing(0.08f);
+        int g = dp(Look.GLOW);
+        b.setBackground(look.button(this));
+        b.setPadding(g, g + dp(12), g, g + dp(12));
         b.setOnClickListener(v -> { try { go.run(); } catch (Exception ignored) {} });
         LinearLayout.LayoutParams lp = full();
-        lp.topMargin = dp(18);
+        lp.setMargins(-g, dp(16) - g, -g, 0);
         box.addView(b, lp);
         return b;
     }
@@ -849,8 +956,12 @@ public class EntryActivity extends Activity {
         return g;
     }
 
-    private static int soft(int c) { return withAlpha(c, 0x2E); }
-    private static int withAlpha(int c, int a) { return Color.argb(a, Color.red(c), Color.green(c), Color.blue(c)); }
+    /** What's picked: the section's color, lighter to the right. */
+    private GradientDrawable lit(int radius) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{look.accent, look.light});
+        g.setCornerRadius(dp(radius));
+        return g;
+    }
 
     private static String cut(String s, int n) { return s.length() > n ? s.substring(0, n) : s; }
 

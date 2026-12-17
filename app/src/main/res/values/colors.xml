@@ -27,4 +27,8 @@
 <color name="screen">#A78BF0</color>
 <color name="calendar">#F0AC55</color>
 <color name="steps">#74C35E</color>
+<color name="form_health">#FF9F57</color>
+<color name="form_money">#F2C14E</color>
+<color name="form_inbox">#FF8FC4</color>
+<color name="form_study">#B9A5FF</color>
 </resources>

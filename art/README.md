@@ -16,6 +16,8 @@ very small (under 230 x 150 dp) always use the older layout.
 ## Files
 - `tracker.js`: drawings taken from the Tracker by `build.js`. `kit.js`: text, buttons, rows. `w_*.js`: one layout per widget. `main.js`: `draw`.
 - Build: `node art/build.js <path to the typescript package>`. It writes `app/src/main/assets/art.js`, which is committed, so the app builds without Node.
+- `pics.js`: the small drawings on the forms (Add food, Add entry, Quick add, studying). The same build writes them to `app/src/main/assets/pics.json`. The forms' colors and backgrounds are in `Look.java`.
+- `icon.js`: the app icon. `node art/icon.js` writes the three icon files; `node art/icon.js preview out.html` shows it at several sizes.
 - AndroidSVG can't do everything a browser does: no `&amp;` in text (the kit writes CDATA), no CSS, no filters. Rhino needs ES5.
 
 ## Tests

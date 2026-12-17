@@ -43,3 +43,7 @@ let o = r.outputText.replace('"use strict";\n', "");
 if (/script\.google\.com|@gmail/.test(o)) throw new Error("personal data in art.js");
 fs.writeFileSync(path.join(__dirname, "../app/src/main/assets/art.js"), o);
 console.log("art.js", o.length);
+// the forms' drawings, worked out here so a form opens without running any of this
+const pics = new Function("const tw=(s,z)=>String(s).length*z*.55;" + ["tracker.js", "kit.js", "w_money.js", "pics.js"].map(here).join("\n") + "\n;return formPics()")();
+fs.writeFileSync(path.join(__dirname, "../app/src/main/assets/pics.json"), JSON.stringify(pics));
+console.log("pics.json", Object.keys(pics).length, JSON.stringify(pics).length);
