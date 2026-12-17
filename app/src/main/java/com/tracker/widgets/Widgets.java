@@ -212,8 +212,10 @@ final class Widgets {
         // Vitamins in the morning and creatine at night, checked apart (Tracker version 93+; older data has one "supps").
         boolean both = "yes".equals(h != null ? h.optString("supps") : d.get("supplements"));
         boolean vit = h != null && h.has("vit") ? h.optInt("vit") == 1 : both, cr = h != null && h.has("cr") ? h.optInt("cr") == 1 : both;
-        Boolean pv = Phone.pendingSupps(c, "vit"), pc = Phone.pendingSupps(c, "cr");
-        if (pv != null) vit = pv;
+        // Centrum Men and vitamin D are checked apart since Tracker version 143; this small button checks both.
+        boolean vd = h == null || !h.has("vd") || h.optInt("vd") == 1;
+        Boolean pv = Phone.pendingSupps(c, "mv"), pd = Phone.pendingSupps(c, "vd"), pc = Phone.pendingSupps(c, "cr");
+        vit = (pv != null ? pv : vit) && (pd != null ? pd : vd);
         if (pc != null) cr = pc;
         v.setTextViewText(R.id.btn_supps, vit ? "✓ Vitamins" : "Vitamins");
         v.setTextColor(R.id.btn_supps, vit ? 0xFF55B981 : MUTED);

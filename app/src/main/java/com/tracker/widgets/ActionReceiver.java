@@ -21,6 +21,20 @@ public class ActionReceiver extends BroadcastReceiver {
         try { return Integer.parseInt(s); } catch (Exception e) { return -1; }
     }
 
+    /** What a supplement entry checks off, in words. */
+    static String suppName(String which) {
+        switch (which) {
+            case "mv": return "Centrum Men";
+            case "vd": return "Vitamin D";
+            case "fb": return "Fiber gummies";
+            case "vit": return "Vitamins";
+            case "cr": return "Creatine 10 g";
+            case "cr5": return "Creatine 5 g";
+            case "cr15": return "Creatine 15 g (makes up last night)";
+            default: return "Supplements";
+        }
+    }
+
     private static void say(Context c, String msg) {
         new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(c, msg, msg.length() > 40 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show());
     }
@@ -198,12 +212,12 @@ public class ActionReceiver extends BroadcastReceiver {
                     msg = "+" + Widgets.fmt(oz) + " oz water";
                     break;
                 }
-                case "supps": {   // which: "vit" (morning vitamins), "cr" (10 g of creatine) or "cr5" (5 g); none = both
+                case "supps": {   // which: "mv" (Centrum Men), "vd" (vitamin D), "fb" (fiber gummies), "vit" (the first two), "cr" (10 g of creatine) or "cr5" (5 g); none = all but the fiber
                     boolean on = !"false".equals(i.getStringExtra("on"));
                     String which = i.getStringExtra("which");
                     e.put("on", on);
-                    if ("vit".equals(which) || "cr".equals(which) || "cr5".equals(which) || "cr15".equals(which)) e.put("which", which);
-                    String what = "vit".equals(which) ? "Vitamins" : "cr".equals(which) ? "Creatine 10 g" : "cr5".equals(which) ? "Creatine 5 g" : "cr15".equals(which) ? "Creatine 15 g (makes up last night)" : "Supplements";
+                    String what = which == null ? "Supplements" : suppName(which);
+                    if (which != null && !"Supplements".equals(what)) e.put("which", which);
                     msg = what + (on ? " checked" : " unchecked");
                     break;
                 }

@@ -41,12 +41,11 @@ var HXB = (function () {
     } return s; };
     var smokes = function (x0, x1, n) { var s = ''; for (var k = 0; k < n; k++)
         s += smoke(x0 + (x1 - x0) * (k + .5) / n, 6, (k * .45) % 2); return s; };
+    var cells = function (W, f) { var n = Math.max(1, Math.round((W - 9) / 24)), q = (W - 9) / n; var o = ''; for (var k = 0; k < n; k++)
+        o += f(+(2 + k * q).toFixed(1), +(q - 3).toFixed(1), k); return o; };
     var cal45 = function (W, b) {
         var o = '<g class="hb-shk2"><rect x="-2" y="5" width="' + (W - 4) + '" height="24" rx="5" fill="none" stroke="#ff2a2a" stroke-width="' + (b === 5 ? 2.5 : 1.5) + '"/>';
-        for (var x = 2, i = 0; x + 21 < W - 8; x += 24, i++) {
-            var burnt = b === 5 && i % 3 !== 1;
-            o += '<rect class="' + (burnt ? '' : 'hb-bl2') + '" style="animation-delay:' + (i % 2) * .2 + 's" x="' + x + '" y="8" width="21" height="18" rx="3" fill="' + (burnt ? '#3a0d0d' : '#ff3b3b') + '"/>';
-        }
+        o += cells(W, function (x, c, i) { var burnt = b === 5 && i % 3 !== 1; return '<rect class="' + (burnt ? '' : 'hb-bl2') + '" style="animation-delay:' + (i % 2) * .2 + 's" x="' + x + '" y="8" width="' + c + '" height="18" rx="3" fill="' + (burnt ? '#3a0d0d' : '#ff3b3b') + '"/>'; });
         o += crack(W * .3) + crack(W * .62) + (b === 5 ? crack(W * .15, '#ffcf5a') + crack(W * .8, '#ffcf5a') : '') + '</g><rect x="' + (W - 5) + '" y="12" width="5" height="10" rx="1.5" fill="#ff3b3b"/>';
         return o + (b === 4 ? fireAt(W - 30, W + 4, 14, 8) + smokes(W * .5, W, 4) + sps(W, 3, 4, '#ffd27a') : fireAt(0, W, 26, 16) + smokes(0, W, 8) + sps(W, 8, 2, '#ffe14a'));
     };
@@ -90,15 +89,11 @@ var HXB = (function () {
             var o = '';
             if (!b) {
                 o = '<rect x="-2" y="5" width="' + (W - 4) + '" height="24" rx="5" fill="none" stroke="' + (X >= W - 14 ? '#9be15d' : '#4a525c') + '" stroke-width="1.5"/><rect x="' + (W - 5) + '" y="12" width="5" height="10" rx="1.5" fill="#4a525c"/>';
-                var last = -1;
-                for (var x = 2; x + 21 < W - 8; x += 24) {
-                    var on = x + 21 <= X + 10;
-                    o += '<rect x="' + x + '" y="8" width="21" height="18" rx="3" fill="' + (on ? '#9be15d' : '#20262d') + '"/>';
-                    if (on)
-                        last = x;
-                }
-                if (last >= 0)
-                    o += '<path class="hb-bl" d="M' + (last + 12) + ' 10 l-6 8 h4 l-2 6 l6 -8 h-4 z" fill="#1b3a0c"/>';
+                var last_1 = -99;
+                o += cells(W, function (x, c) { var on = x + c <= X + 10; if (on)
+                    last_1 = x + c / 2 - 10.5; return '<rect x="' + x + '" y="8" width="' + c + '" height="18" rx="3" fill="' + (on ? '#9be15d' : '#20262d') + '"/>'; });
+                if (last_1 > -20)
+                    o += '<path class="hb-bl" d="M' + (last_1 + 12).toFixed(1) + ' 10 l-6 8 h4 l-2 6 l6 -8 h-4 z" fill="#1b3a0c"/>';
                 if (X >= W - 14)
                     o += sp(W + 3, 16, '#d8ffb0', 0);
                 return o;
@@ -107,8 +102,7 @@ var HXB = (function () {
                 return cal45(W, b);
             var col = b === 1 ? '#ffb547' : '#ff5c5c';
             o += '<g class="' + (b === 3 ? 'hb-shk2 ' : '') + (b >= 2 ? 'hb-bulge' : '') + '"><rect x="-2" y="5" width="' + (W - 4) + '" height="24" rx="5" fill="none" stroke="' + col + '" stroke-width="1.5"/>';
-            for (var x = 2; x + 21 < W - 8; x += 24)
-                o += '<rect class="' + (b === 3 ? 'hb-bl2' : b === 2 ? 'hb-bl' : '') + '" style="animation-delay:' + ((x / 24) % 2) * .5 + 's" x="' + x + '" y="8" width="21" height="18" rx="3" fill="' + col + '"/>';
+            o += cells(W, function (x, c, k) { return '<rect class="' + (b === 3 ? 'hb-bl2' : b === 2 ? 'hb-bl' : '') + '" style="animation-delay:' + (k % 2) * .5 + 's" x="' + x + '" y="8" width="' + c + '" height="18" rx="3" fill="' + col + '"/>'; });
             o += '</g><rect x="' + (W - 5) + '" y="12" width="5" height="10" rx="1.5" fill="' + col + '"/>';
             for (var k = 0; k < [0, 1, 3, 5][b]; k++)
                 o += sp(W + 3 + (k % 2) * 4, 6 + k * 5, '#ffd27a', k * .25);
@@ -424,6 +418,9 @@ function fireHTML(t) {
 ;
 var CK = { cr: function (on) { return '<g transform="translate(0 1) scale(1.5)"><path d="M7.5 2.6C6.3 1.5 4.5 2 4.1 3.5 2.6 3.7 1.7 5.2 2.2 6.6 1 7.5 1 9.3 2.2 10.2c-.2 1.6 1.1 2.9 2.6 2.7.5 1.1 2 1.4 2.7.5zM8.5 2.6C9.7 1.5 11.5 2 11.9 3.5c1.5.2 2.4 1.7 1.9 3.1 1.2.9 1.2 2.7 0 3.6.2 1.6-1.1 2.9-2.6 2.7-.5 1.1-2 1.4-2.7.5z" fill="' + (on ? '#ff9ec4' : 'none') + '" stroke="' + (on ? '#8a2a58' : '#6b7480') + '" stroke-width="1"/>' + (on ? '<path d="M4.1 5.4q1.5-.3 2 1M3.6 9.3q1.6.4 2.3-.8M11.9 5.4q-1.5-.3-2 1M12.4 9.3q-1.6.4-2.3-.8" fill="none" stroke="#8a2a58" stroke-width=".8" stroke-linecap="round"/>' : '') + '</g>'; },
     cr5: function (on) { var a = on ? '#46d3b5' : 'none', s = on ? '#0f5a4a' : '#6b7480'; return '<rect x="7.5" y="10.6" width="9" height="2.8" fill="' + (on ? '#dfe6ec' : 'none') + '" stroke="' + s + '" stroke-width="1"/><rect x="4" y="5.5" width="4" height="13" rx="1.4" fill="' + a + '" stroke="' + s + '" stroke-width="1.2"/><rect x="16" y="5.5" width="4" height="13" rx="1.4" fill="' + a + '" stroke="' + s + '" stroke-width="1.2"/><rect x="1.2" y="8.2" width="2.8" height="7.6" rx="1.1" fill="' + a + '" stroke="' + s + '" stroke-width="1.2"/><rect x="20" y="8.2" width="2.8" height="7.6" rx="1.1" fill="' + a + '" stroke="' + s + '" stroke-width="1.2"/>'; },
+    mv: function (on) { return CK.vit(on); },
+    vd: function (on) { var s = on ? '#a8640a' : '#6b7480'; return '<g stroke="' + (on ? '#ffd23a' : s) + '" stroke-width="1.7" stroke-linecap="round">' + [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) { var c = Math.cos(a * Math.PI / 180), n = Math.sin(a * Math.PI / 180); return '<line x1="' + (12 + 8 * c).toFixed(1) + '" y1="' + (12 + 8 * n).toFixed(1) + '" x2="' + (12 + 10.3 * c).toFixed(1) + '" y2="' + (12 + 10.3 * n).toFixed(1) + '"/>'; }).join('') + '</g><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="4.6" fill="' + (on ? '#ffae2b' : 'none') + '" stroke="' + s + '" stroke-width="1.3"/>' + (on ? '<path d="M8.6 10.200q.4-1.7 2.4-1.8" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/><circle cx="14.6" cy="14.4" r=".8" fill="#fff" opacity=".6"/><circle cx="11.2" cy="15.4" r=".7" fill="#fff" opacity=".6"/>' : ''); },
+    fb: function (on) { var s = on ? '#8a1f45' : '#6b7480'; return '<path d="M12 21.500c-4.4-1.6-7.6-5.2-7.6-9.2 0-3 2.2-4.7 4.7-4.7 1.2 0 2.2.4 2.9 1 .7-.6 1.7-1 2.9-1 2.5 0 4.7 1.7 4.7 4.7 0 4-3.2 7.6-7.6 9.200z" fill="' + (on ? '#ff5f8f' : 'none') + '" stroke="' + s + '" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 8.400c-.3-2.2-1.7-3.6-4-4 .1 2.1 1.5 3.7 4 4zM12 8.400c.2-2.6 1.7-4.7 4.3-5.6.3 2.9-1.3 5-4.3 5.600z" fill="' + (on ? '#7ed36a' : 'none') + '" stroke="' + (on ? '#2f6b22' : s) + '" stroke-width="1.1" stroke-linejoin="round"/>' + (on ? '<g fill="#ffd9e5">' + [[8, 12], [12, 12.4], [16, 12], [10, 15.4], [14, 15.4], [12, 18.2]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r=".9"/>'; }).join('') + '</g>' : ''); },
     vit: function (on) { return '<g transform="rotate(-35 12 12)"><rect x="3" y="8.5" width="18" height="7" rx="3.5" fill="' + (on ? '#ffb547' : 'none') + '" stroke="' + (on ? '#a86a10' : '#6b7480') + '" stroke-width="1.4"/><rect x="12" y="8.5" width="9" height="7" rx="3.5" fill="' + (on ? '#fff0d0' : 'none') + '" stroke="' + (on ? '#a86a10' : '#6b7480') + '" stroke-width="1.4"/></g>'; }, };
 var PLANT = (function () {
     var GP = {
@@ -1256,13 +1253,30 @@ function streakBtn(x, y, w, h, o) {
     if (t)
         s += clip(x, y, w, h, 11, at('<svg viewBox="0 0 200 100">' + fireHTML(t) + "</svg>", x - 2, y + h * .12, w + 4, h * .88, { flat: 1 }));
     s += rr(x + .75, y + .75, w - 1.5, h - 1.5, 10.5, "none", ' stroke="' + (o.on ? "#46d3b5" : c[1]) + '" stroke-width="1.5"');
-    s += at(o.ic, x + 7, y + h / 2 - 12, 24, 24);
-    var T = function (Y, v, q) { return (sh ? '<g stroke="' + sh + '" stroke-width="3" stroke-linejoin="round" opacity=".85">' + tx(x + 36, Y, v, Object.assign({}, q, { c: sh })) + "</g>" : "") + tx(x + 36, Y, v, q); }, m = w - 40 - (o.on ? 15 : 0);
-    s += T(y + h / 2 - 2.5, o.n ? o.n + (o.n === 1 ? " day" : " days") : "0 days", { s: 14.5, w: 700, c: "#fff", m: m }) + T(y + h / 2 + 12, o.label, { s: 11.5, w: 500, c: "#fff", m: w - 40 });
+    var ix = o.tight ? 25 : 36;
+    s += o.tight ? at(o.ic, x + 4, y + h / 2 - 9.5, 19, 19) : at(o.ic, x + 7, y + h / 2 - 12, 24, 24);
+    var T = function (Y, v, q) { return (sh ? '<g stroke="' + sh + '" stroke-width="3" stroke-linejoin="round" opacity=".85">' + tx(x + ix, Y, v, Object.assign({}, q, { c: sh })) + "</g>" : "") + tx(x + ix, Y, v, q); }, m = w - ix - 4 - (o.on ? 15 : 0);
+    s += T(y + h / 2 - 2.5, daysOf(o.n || 0, o.tight && (o.n > 99 || o.on)), { s: 14.5, w: 700, c: "#fff", m: m }) + T(y + h / 2 + 12, o.label, { s: 11.5, w: 500, c: "#fff", m: w - ix - (o.tight ? 2 : 4) });
     if (o.on)
         s += ci(x + w - 12, y + 12, 7.5, "#46d3b5") + pa("M" + n1(x + w - 15.5) + " " + (y + 12) + "l2.6 2.6 4.6-5", "none", "#04211b", 2, ' stroke-linecap="round" stroke-linejoin="round"');
     else if (o.n && !o.left)
         s += ci(x + w - 12, y + 12, 7.5, "#ffd23a") + tx(x + w - 12, y + 16.3, "!", { s: 12, w: 900, c: "#2b1f00", a: "middle" });
+    hit(x, y, w, h, o.act, o.say);
+    return s;
+}
+var daysOf = function (n, short) { return n + (short ? " d" : n === 1 ? " day" : " days"); };
+function suppTile(x, y, w, h, o) {
+    var t = tierOf(o.n), c = t ? FIREC[t] : ["#39424d", "#6b7480", "#9aa4b1"], sh = t ? mix(c[0], "#05070c", .22) : null, X = x + w / 2;
+    var s = rr(x, y, w, h, 11, t ? mix(c[0], "#0b0f16", .3) : "rgba(255,255,255,.08)");
+    if (t)
+        s += clip(x, y, w, h, 11, at('<svg viewBox="0 0 200 100">' + fireHTML(t) + "</svg>", x - 2, y + h * .3, w + 4, h * .7, { flat: 1 }));
+    s += rr(x + .75, y + .75, w - 1.5, h - 1.5, 10.5, "none", ' stroke="' + (o.on ? "#46d3b5" : c[1]) + '" stroke-width="1.5"') + at(o.ic, X - 11 - (o.on || (o.n && !o.left) ? 5 : 0), y + 4, 22, 22);
+    var T = function (Y, v, q) { q.a = "middle"; q.m = w - 3; return (sh ? '<g stroke="' + sh + '" stroke-width="3" stroke-linejoin="round" opacity=".85">' + tx(X, Y, v, Object.assign({}, q, { c: sh })) + "</g>" : "") + tx(X, Y, v, q); };
+    s += T(y + 37.5, daysOf(o.n, o.n > 99), { s: 12.3, w: 700, c: "#fff" }) + T(y + 49.5, o.label, { s: 11, w: 500, c: "#fff" });
+    if (o.on)
+        s += ci(x + w - 9.5, y + 9.5, 6.5, "#46d3b5") + pa("M" + n1(x + w - 12.6) + " " + (y + 9.6) + "l2.3 2.3 4-4.4", "none", "#04211b", 1.8, ' stroke-linecap="round" stroke-linejoin="round"');
+    else if (o.n && !o.left)
+        s += ci(x + w - 9.5, y + 9.5, 6.5, "#ffd23a") + tx(x + w - 9.5, y + 13.4, "!", { s: 11, w: 900, c: "#2b1f00", a: "middle" });
     hit(x, y, w, h, o.act, o.say);
     return s;
 }
@@ -1301,15 +1315,18 @@ function health(D) {
         add.f += num(e.f);
     } });
     var bar = function (k) {
-        var t = T[k], b = (B[k] || []).slice(), was = t[0];
+        var t = T[k], b = (B[k] || []).slice(), none = !b.length;
+        if (none)
+            b.push(0, 0, 0, 0, 0, 0, 1);
         if (add[k])
             t[0] += add[k];
-        if (!b.length) {
-            var z = t[1] > 0 ? t[0] / t[1] : 0;
-            return [Math.min(1, z / 1.25), 0, z >= .9 && z <= 1.05 ? 1 : 0, 0, 0, 0, .8];
+        if ((none || add[k]) && t[1] > 0) {
+            var end = Math.max(t[0], t[1]);
+            b[0] = t[0] / end;
+            b[6] = t[1] / end;
         }
-        if (add[k])
-            b[0] = was > 0 ? Math.min(1, b[0] * t[0] / was) : t[1] > 0 ? Math.min(1, t[0] / t[1] * (b[6] || .8)) : 0;
+        if (none)
+            b[2] = b[0] >= .9 && b[6] >= .95 ? 1 : 0;
         return b;
     };
     var oz = num(h.water);
@@ -1350,15 +1367,21 @@ function health(D) {
     X += 109;
     O += btn(X, Y, W - PAD - X, 40, "", { bg: alpha(A, .18), bd: alpha(A, .4), pic: cam(A), pw: 22 }, { open: "food", camera: 1 }, "Photo of food or a receipt");
     Y += 46;
-    var last = function (k) { var l = pend(D, "supps").filter(function (e) { return !e.which || e.which === k || (k === "cr" && e.which === "cr5"); }); return l.length ? l[l.length - 1] : null; };
+    var last = function (k) { var l = pend(D, "supps").filter(function (e) { return (!e.which && k !== "fb") || e.which === k || (e.which === "vit" && (k === "mv" || k === "vd")) || (k === "cr" && e.which === "cr5"); }); return l.length ? l[l.length - 1] : null; };
     var g0 = h.cr == 1 ? num(h.crG, 10) || 10 : 0, pc = last("cr"), g1 = pc ? (pc.on === false ? 0 : pc.which === "cr5" ? 5 : 10) : g0, v0 = h.vit == 1, pv = last("vit"), v1 = pv ? pv.on !== false : v0;
     var bump = function (n, was, now) { return Math.max(0, num(n) + (now && !was ? 1 : was && !now ? -1 : 0)); }, body = h.crF == null ? h.crS : h.crF, all = bump(h.crT == null ? body : h.crT, g0 > 0, g1 > 0), cl = g1 > 0 ? 1 : num(h.crL, 1);
-    var vw = 98, cx = PAD + vw + 5, cw = IN - vw - 5, bw2 = (cw - 5) / 2, vn = bump(h.vitS, v0, v1), bn = bump(h.crS, g0 >= 10, g1 >= 10), dn = bump(body, g0 >= 5, g1 >= 5);
-    O += streakBtn(PAD, Y, vw, 56, { n: vn, on: v1, left: h.vitL == null ? 1 : h.vitL, label: "Vitamins", ic: VITIC(true), act: { op: "supps", which: "vit", on: !v1 }, say: "Vitamins, " + vn + "-day streak" });
+    var apart = h.vd != null, vw = apart ? 156 : 98, cx = PAD + vw + 5, cw = IN - vw - 5, bw2 = (cw - 5) / 2, vn = bump(h.vitS, v0, v1), bn = bump(h.crS, g0 >= 10, g1 >= 10), dn = bump(body, g0 >= 5, g1 >= 5);
+    if (apart)
+        [["mv", "Centrum", "Centrum Men", v0, h.vitS, h.vitL], ["vd", "Vit D", "Vitamin D gummies", h.vd == 1, h.vdS, h.vdL], ["fb", "Fiber", "Fiber gummies", h.fb == 1, h.fbS, h.fbL]].forEach(function (b, i) {
+            var p = last(b[0]), on = p ? p.on !== false : b[3], n = bump(b[4], b[3], on);
+            O += suppTile(PAD + i * 53, Y, 50, 56, { n: n, on: on, left: b[5] == null ? 1 : num(b[5]), label: b[1], ic: CK[b[0]](true), act: { op: "supps", which: b[0], on: !on }, say: b[2] + ", " + n + "-day streak" });
+        });
+    else
+        O += streakBtn(PAD, Y, vw, 56, { n: vn, on: v1, left: h.vitL == null ? 1 : h.vitL, label: "Vitamins", ic: VITIC(true), act: { op: "supps", which: "vit", on: !v1 }, say: "Vitamins, " + vn + "-day streak" });
     var t = tierOf(all), fc = t ? FIREC[t] : ["#39424d", "#6b7480", "#9aa4b1"], lab = (all ? all + "-day creatine streak" : "Creatine streak") + (all && cl <= 0 ? " · take it tonight" : "");
     O += at(flame(0, [fc[0], fc[1], fc[2] || "#ffffff"]), cx + 1, Y, 11, 14) + tx(cx + 16, Y + 11.5, lab, { s: 12.5, w: 700, c: t ? mix(fc[2] || fc[1], "#ffffff", .45) : SOFT, m: cw - 18 });
-    O += streakBtn(cx, Y + 17, bw2, 39, { n: bn, on: g1 >= 10, left: cl, label: "Brain · 10 g", ic: CK.cr(true), act: { op: "supps", which: "cr", on: !(g1 >= 10) }, say: "Creatine 10 grams: " + bn + "-day brain streak. Counts for body too." });
-    O += streakBtn(cx + bw2 + 5, Y + 17, bw2, 39, { n: dn, on: g1 >= 5, left: cl, label: "Body · 5 g", ic: CK.cr5(true), act: g1 >= 10 ? { op: "none" } : { op: "supps", which: "cr5", on: !(g1 > 0) }, say: "Creatine 5 grams: " + dn + "-day body streak" });
+    O += streakBtn(cx, Y + 17, bw2, 39, { n: bn, on: g1 >= 10, left: cl, label: apart ? "Brain 10 g" : "Brain · 10 g", tight: apart, ic: CK.cr(true), act: { op: "supps", which: "cr", on: !(g1 >= 10) }, say: "Creatine 10 grams: " + bn + "-day brain streak. Counts for body too." });
+    O += streakBtn(cx + bw2 + 5, Y + 17, bw2, 39, { n: dn, on: g1 >= 5, left: cl, label: apart ? "Body 5 g" : "Body · 5 g", tight: apart, ic: CK.cr5(true), act: g1 >= 10 ? { op: "none" } : { op: "supps", which: "cr5", on: !(g1 > 0) }, say: "Creatine 5 grams: " + dn + "-day body streak" });
     return { svg: done(), hits: HITS, list: list };
 }
 function question(D, a, y, n) {

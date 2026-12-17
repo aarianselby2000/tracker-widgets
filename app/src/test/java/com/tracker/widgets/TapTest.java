@@ -246,6 +246,18 @@ public class TapTest {
         assertEquals("cr", last().optString("which"));
         tap(id, "Vitamins");
         assertEquals("vit", last().optString("which"));
+
+        // Tracker version 143 and later: Centrum Men, vitamin D and the fiber gummies each have their own button
+        w.getJSONObject("h").put("vit", 0).put("vd", 0).put("fb", 0).put("vdS", 12).put("fbS", 2).put("vdL", 1).put("fbL", 1);
+        WidgetData.prefs(c).edit().putString("w", w.toString()).remove("outbox").commit();
+        Widgets.update(c, FoodWidget.class);
+        settle();
+        for (String[] b : new String[][]{{"Centrum Men", "mv"}, {"Vitamin D", "vd"}, {"Fiber", "fb"}}) {
+            tap(id, b[0]);
+            assertEquals("supps", last().optString("op"));
+            assertEquals(b[1], last().optString("which"));
+            assertTrue(b[0], last().optBoolean("on"));
+        }
         int n = Phone.outbox(c).length();
 
         // a question about a photo: pick the first answer, and it's gone from the widget

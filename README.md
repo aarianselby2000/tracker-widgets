@@ -13,7 +13,7 @@ A small Apps Script on that sheet (deployed as a web app with a secret key) is t
 - `POST {k, entries:[…]}` adds one row per entry to the **Phone Queue** tab.
 
 While the Tracker is open it reads Phone Queue every 30 seconds, applies each entry the way its own buttons would,
-and clears the row. Entries: `water {oz}`, `food {text}`, `supps {on}`, `money {dir,date,amount,type,source,card}`,
+and clears the row. Entries: `water {oz}`, `food {text}`, `supps {on, which}`, `money {dir,date,amount,type,source,card}`,
 `prog {id,v}` (a School status), `sug {key,do,card}` (Add/Skip an Inbox suggestion), `text {from,body,app}` and
 `quick {text}` (both sorted by the Inbox with Claude). Since 5.8 also `ask {ask, pick | text | guess | drop}` (a question about a photo),
 `ask {ask, shares:[1, 0.5, 0], picks, pay}` (a shared receipt), `photo {…, shared}` and `sug {…, shares}` (a split receipt). Until the Tracker has applied an entry, the widgets draw it as pending (⏳).
@@ -21,7 +21,7 @@ and clears the row. Entries: `water {oz}`, `food {text}`, `supps {on}`, `money {
 The widgets are only as fresh as the last time the Tracker was open; each one says how long ago that was.
 
 ## Widgets
-- **Health:** calories, protein, carbs, fat and caffeine as the Tracker's own bars, your water level on a body figure (what you drank minus what was taken away, against your survival, functional and goal lines; bottles until the Tracker sends those numbers), today's food and what you eat often (＋ adds it again), bottle buttons, Food, camera, and streak buttons for vitamins and creatine (10 g brain, 5 g body). When Claude isn't sure about a photo the widget asks (tap an answer, type one, use the best guess, or don't log it). A shared receipt shows its items: tap Mine / Half / Theirs, then how you paid.
+- **Health:** calories, protein, carbs, fat and caffeine as the Tracker's own bars, your water level on a body figure (what you drank minus what was taken away, against your survival, functional and goal lines; bottles until the Tracker sends those numbers), today's food and what you eat often (＋ adds it again), bottle buttons, Food, camera, and streak buttons for Centrum Men, vitamin D, fiber gummies and creatine (10 g brain, 5 g body). When Claude isn't sure about a photo the widget asks (tap an answer, type one, use the best guess, or don't log it). A shared receipt shows its items: tap Mine / Half / Theirs, then how you paid.
 - **Money:** checking with the room above your minimum, card balances, savings and cash, this month's spending against last month's, recent entries; Spent / Got / camera open the Tracker's form.
 - **Today:** you and Miranda side by side: what's on now, what's next, and the rest of the day.
 - **School:** upcoming work with the Tracker's time-left chips and its status buttons (To do / Doing / Done; exams: Not started / Studying / Ready / Taken).

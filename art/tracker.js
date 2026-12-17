@@ -24,8 +24,10 @@ var SECFX={};
     const crack=(x,c)=>'<path d="M'+x+' 6 l3 6 l-4 5 l4 6 l-2 5" fill="none" stroke="'+(c||'#fff')+'" stroke-width="1.4"/>';
     const fireAt=(x0,x1,base,h)=>{let s='';for(let x=x0,i=0;x<x1-8;x+=11,i++){const hh=h+(i%3)*3;s+='<g class="hb-fl" style="animation-delay:'+(i%4)*.1+'s"><path d="M'+x+' '+base+' Q'+(x+2)+' '+(base-hh*.6)+' '+(x+6)+' '+(base-hh)+' Q'+(x+10)+' '+(base-hh*.5)+' '+(x+12)+' '+base+' Z" fill="#ff6a2b" opacity=".92"/><path d="M'+(x+3.5)+' '+base+' Q'+(x+4.5)+' '+(base-hh*.42)+' '+(x+6)+' '+(base-hh*.65)+' Q'+(x+8.5)+' '+(base-hh*.32)+' '+(x+8.5)+' '+base+' Z" fill="#ffcf5a"/></g>'}return s};
     const smokes=(x0,x1,n)=>{let s='';for(let k=0;k<n;k++)s+=smoke(x0+(x1-x0)*(k+.5)/n,6,(k*.45)%2);return s};
+    // the calorie battery's cells: as many as fit at about 24 wide, stretched so the last one always reaches the end
+    const cells=(W,f)=>{const n=Math.max(1,Math.round((W-9)/24)),q=(W-9)/n;let o='';for(let k=0;k<n;k++)o+=f(+(2+k*q).toFixed(1),+(q-3).toFixed(1),k);return o};
     const cal45=(W,b)=>{let o='<g class="hb-shk2"><rect x="-2" y="5" width="'+(W-4)+'" height="24" rx="5" fill="none" stroke="#ff2a2a" stroke-width="'+(b===5?2.5:1.5)+'"/>';
-      for(let x=2,i=0;x+21<W-8;x+=24,i++){const burnt=b===5&&i%3!==1;o+='<rect class="'+(burnt?'':'hb-bl2')+'" style="animation-delay:'+(i%2)*.2+'s" x="'+x+'" y="8" width="21" height="18" rx="3" fill="'+(burnt?'#3a0d0d':'#ff3b3b')+'"/>'}
+      o+=cells(W,(x,c,i)=>{const burnt=b===5&&i%3!==1;return '<rect class="'+(burnt?'':'hb-bl2')+'" style="animation-delay:'+(i%2)*.2+'s" x="'+x+'" y="8" width="'+c+'" height="18" rx="3" fill="'+(burnt?'#3a0d0d':'#ff3b3b')+'"/>'});
       o+=crack(W*.3)+crack(W*.62)+(b===5?crack(W*.15,'#ffcf5a')+crack(W*.8,'#ffcf5a'):'')+'</g><rect x="'+(W-5)+'" y="12" width="5" height="10" rx="1.5" fill="#ff3b3b"/>';
       return o+(b===4?fireAt(W-30,W+4,14,8)+smokes(W*.5,W,4)+sps(W,3,4,'#ffd27a'):fireAt(0,W,26,16)+smokes(0,W,8)+sps(W,8,2,'#ffe14a'))};
     const prot45=(W,b)=>{const P=(w,x,bd)=>plates(w,x,bd,'#ff3b3b','#5c0000',{bar:'#e0e4e8'});
@@ -46,12 +48,12 @@ var SECFX={};
       return o+(b===5?smokes(0,W,6):'')};
     return {
       calories(W,X,s){const b=s.b;let o='';
-        if(!b){o='<rect x="-2" y="5" width="'+(W-4)+'" height="24" rx="5" fill="none" stroke="'+(X>=W-14?'#9be15d':'#4a525c')+'" stroke-width="1.5"/><rect x="'+(W-5)+'" y="12" width="5" height="10" rx="1.5" fill="#4a525c"/>';let last=-1;
-          for(let x=2;x+21<W-8;x+=24){const on=x+21<=X+10;o+='<rect x="'+x+'" y="8" width="21" height="18" rx="3" fill="'+(on?'#9be15d':'#20262d')+'"/>';if(on)last=x}
-          if(last>=0)o+='<path class="hb-bl" d="M'+(last+12)+' 10 l-6 8 h4 l-2 6 l6 -8 h-4 z" fill="#1b3a0c"/>';if(X>=W-14)o+=sp(W+3,16,'#d8ffb0',0);return o}
+        if(!b){o='<rect x="-2" y="5" width="'+(W-4)+'" height="24" rx="5" fill="none" stroke="'+(X>=W-14?'#9be15d':'#4a525c')+'" stroke-width="1.5"/><rect x="'+(W-5)+'" y="12" width="5" height="10" rx="1.5" fill="#4a525c"/>';let last=-99;
+          o+=cells(W,(x,c)=>{const on=x+c<=X+10;if(on)last=x+c/2-10.5;return '<rect x="'+x+'" y="8" width="'+c+'" height="18" rx="3" fill="'+(on?'#9be15d':'#20262d')+'"/>'});
+          if(last>-20)o+='<path class="hb-bl" d="M'+(last+12).toFixed(1)+' 10 l-6 8 h4 l-2 6 l6 -8 h-4 z" fill="#1b3a0c"/>';if(X>=W-14)o+=sp(W+3,16,'#d8ffb0',0);return o}
         if(b>=4)return cal45(W,b);
         const col=b===1?'#ffb547':'#ff5c5c';o+='<g class="'+(b===3?'hb-shk2 ':'')+(b>=2?'hb-bulge':'')+'"><rect x="-2" y="5" width="'+(W-4)+'" height="24" rx="5" fill="none" stroke="'+col+'" stroke-width="1.5"/>';
-        for(let x=2;x+21<W-8;x+=24)o+='<rect class="'+(b===3?'hb-bl2':b===2?'hb-bl':'')+'" style="animation-delay:'+((x/24)%2)*.5+'s" x="'+x+'" y="8" width="21" height="18" rx="3" fill="'+col+'"/>';
+        o+=cells(W,(x,c,k)=>'<rect class="'+(b===3?'hb-bl2':b===2?'hb-bl':'')+'" style="animation-delay:'+(k%2)*.5+'s" x="'+x+'" y="8" width="'+c+'" height="18" rx="3" fill="'+col+'"/>');
         o+='</g><rect x="'+(W-5)+'" y="12" width="5" height="10" rx="1.5" fill="'+col+'"/>';for(let k=0;k<[0,1,3,5][b];k++)o+=sp(W+3+(k%2)*4,6+k*5,'#ffd27a',k*.25);if(b===3)[0,1].forEach(k=>o+=smoke(W-2+k*3,4,k*.9));return o},
       protein(W,X,s){
         if(s.b>=4)return prot45(W,s.b);
@@ -160,6 +162,10 @@ var RIC={
 
 var CK={    cr:on=>'<g transform="translate(0 1) scale(1.5)"><path d="M7.5 2.6C6.3 1.5 4.5 2 4.1 3.5 2.6 3.7 1.7 5.2 2.2 6.6 1 7.5 1 9.3 2.2 10.2c-.2 1.6 1.1 2.9 2.6 2.7.5 1.1 2 1.4 2.7.5zM8.5 2.6C9.7 1.5 11.5 2 11.9 3.5c1.5.2 2.4 1.7 1.9 3.1 1.2.9 1.2 2.7 0 3.6.2 1.6-1.1 2.9-2.6 2.7-.5 1.1-2 1.4-2.7.5z" fill="'+(on?'#ff9ec4':'none')+'" stroke="'+(on?'#8a2a58':'#6b7480')+'" stroke-width="1"/>'+(on?'<path d="M4.1 5.4q1.5-.3 2 1M3.6 9.3q1.6.4 2.3-.8M11.9 5.4q-1.5-.3-2 1M12.4 9.3q-1.6.4-2.3-.8" fill="none" stroke="#8a2a58" stroke-width=".8" stroke-linecap="round"/>':'')+'</g>',
     cr5:on=>{const a=on?'#46d3b5':'none',s=on?'#0f5a4a':'#6b7480';return '<rect x="7.5" y="10.6" width="9" height="2.8" fill="'+(on?'#dfe6ec':'none')+'" stroke="'+s+'" stroke-width="1"/><rect x="4" y="5.5" width="4" height="13" rx="1.4" fill="'+a+'" stroke="'+s+'" stroke-width="1.2"/><rect x="16" y="5.5" width="4" height="13" rx="1.4" fill="'+a+'" stroke="'+s+'" stroke-width="1.2"/><rect x="1.2" y="8.2" width="2.8" height="7.6" rx="1.1" fill="'+a+'" stroke="'+s+'" stroke-width="1.2"/><rect x="20" y="8.2" width="2.8" height="7.6" rx="1.1" fill="'+a+'" stroke="'+s+'" stroke-width="1.2"/>'},
+    // version 143: the vitamins, checked apart: a tablet, a sun gummy and a berry gummy
+    mv:on=>CK.vit(on),
+    vd:on=>{const s=on?'#a8640a':'#6b7480';return '<g stroke="'+(on?'#ffd23a':s)+'" stroke-width="1.7" stroke-linecap="round">'+[0,45,90,135,180,225,270,315].map(a=>{const c=Math.cos(a*Math.PI/180),n=Math.sin(a*Math.PI/180);return '<line x1="'+(12+8*c).toFixed(1)+'" y1="'+(12+8*n).toFixed(1)+'" x2="'+(12+10.3*c).toFixed(1)+'" y2="'+(12+10.3*n).toFixed(1)+'"/>'}).join('')+'</g><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="4.6" fill="'+(on?'#ffae2b':'none')+'" stroke="'+s+'" stroke-width="1.3"/>'+(on?'<path d="M8.6 10.200q.4-1.7 2.4-1.8" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/><circle cx="14.6" cy="14.4" r=".8" fill="#fff" opacity=".6"/><circle cx="11.2" cy="15.4" r=".7" fill="#fff" opacity=".6"/>':'')},
+    fb:on=>{const s=on?'#8a1f45':'#6b7480';return '<path d="M12 21.500c-4.4-1.6-7.6-5.2-7.6-9.2 0-3 2.2-4.7 4.7-4.7 1.2 0 2.2.4 2.9 1 .7-.6 1.7-1 2.9-1 2.5 0 4.7 1.7 4.7 4.7 0 4-3.2 7.6-7.6 9.200z" fill="'+(on?'#ff5f8f':'none')+'" stroke="'+s+'" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 8.400c-.3-2.2-1.7-3.6-4-4 .1 2.1 1.5 3.7 4 4zM12 8.400c.2-2.6 1.7-4.7 4.3-5.6.3 2.9-1.3 5-4.3 5.600z" fill="'+(on?'#7ed36a':'none')+'" stroke="'+(on?'#2f6b22':s)+'" stroke-width="1.1" stroke-linejoin="round"/>'+(on?'<g fill="#ffd9e5">'+[[8,12],[12,12.4],[16,12],[10,15.4],[14,15.4],[12,18.2]].map(p=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r=".9"/>').join('')+'</g>':'')},
 vit:on=>'<g transform="rotate(-35 12 12)"><rect x="3" y="8.5" width="18" height="7" rx="3.5" fill="'+(on?'#ffb547':'none')+'" stroke="'+(on?'#a86a10':'#6b7480')+'" stroke-width="1.4"/><rect x="12" y="8.5" width="9" height="7" rx="3.5" fill="'+(on?'#fff0d0':'none')+'" stroke="'+(on?'#a86a10':'#6b7480')+'" stroke-width="1.4"/></g>',};
 var PLANT=(function(){  /* Study growth: each period grows its own project, judged against every hour in that period, so a year is not
      measured like a week. Week: a potted plant. Month: a tree. Season: a garden. Year: a forest. All time: a world.

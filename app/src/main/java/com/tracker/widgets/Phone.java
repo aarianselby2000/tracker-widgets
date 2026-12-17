@@ -183,12 +183,13 @@ final class Phone {
         return oz;
     }
 
-    /** The last vitamins ("vit") or creatine ("cr") tap not applied yet: TRUE/FALSE, or null. An entry without "which" is both. */
+    /** The last vitamins ("vit") or creatine ("cr") tap not applied yet: TRUE/FALSE, or null. An entry without "which" is both;
+     *  "vit" is also Centrum Men ("mv") and vitamin D ("vd"), which are checked apart since 5.12. */
     static Boolean pendingSupps(Context c, String which) {
         Boolean b = null;
         for (JSONObject e : pending(c)) if ("supps".equals(e.optString("op"))) {
             String w = e.optString("which", "");
-            if (w.isEmpty() || w.equals(which)) b = e.optBoolean("on", true);
+            if (w.isEmpty() || w.equals(which) || ("vit".equals(w) && ("mv".equals(which) || "vd".equals(which)))) b = e.optBoolean("on", true);
         }
         return b;
     }
