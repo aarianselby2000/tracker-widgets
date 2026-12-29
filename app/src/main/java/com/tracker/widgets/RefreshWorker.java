@@ -41,6 +41,7 @@ public class RefreshWorker extends Worker {
         Context c = getApplicationContext();
         if (Phone.unsent(c) > 0) Phone.flush(c);
         String err = WidgetData.refresh(c);
+        if (err == null && WidgetData.canSend(c) && AutoSyncWorker.leftByPc(c)) AutoSyncWorker.now(c);
         // The phone's own widgets: the weather (every 30 minutes, or now after ↻) and steps.
         android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(c);
         boolean force = WidgetData.prefs(c).getBoolean("force_extras", false);

@@ -1,6 +1,7 @@
 package com.tracker.widgets;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -26,7 +27,7 @@ public class SyncTest {
     @Before
     public void data() {
         c = RuntimeEnvironment.getApplication();
-        try { WorkManager.initialize(c, new androidx.work.Configuration.Builder().setExecutor(r -> {}).setTaskExecutor(Runnable::run).build()); } catch (IllegalStateException already) {}
+        try { WorkManager.initialize(c, new androidx.work.Configuration.Builder().setExecutor(r -> {}).setTaskExecutor(java.util.concurrent.Executors.newSingleThreadExecutor()).build()); } catch (IllegalStateException already) {}
         WidgetData.prefs(c).edit().clear().commit();
     }
 
@@ -36,6 +37,85 @@ public class SyncTest {
                 .putString("outbox", new JSONArray().put(new JSONObject().put("id", "p1").put("op", "photo").put("ts", t).put("_sent", true).put("_sentAt", t)).toString())
                 .putString("waiting", answered ? "[]" : "[\"p1\"]")
                 .putString("w", answered ? "{\"ph\":[[\"p1\",\"One question before the rest is logged.\"]]}" : "{}").commit();
+    }
+
+    /** What my PC logged is taken in at once when it says so, and by the half-hour refresh when it couldn't (5.14). */
+    @Test
+    public void takesInWhatThePcLogged() throws Exception {
+        WidgetData.prefs(c).edit().putString("waiting", "[\"p1\"]").commit();
+        assertFalse("only a widget's own entry", AutoSyncWorker.leftByPc(c));
+        WidgetData.prefs(c).edit().putString("waiting", "[\"p1\",\"pcabc\"]").commit();
+        assertTrue(AutoSyncWorker.leftByPc(c));
+        assertFalse(ask("sync"));
+        assertTrue("no phone link, so nothing to sync with", AutoSyncWorker.leftByPc(c));
+        WidgetData.prefs(c).edit().putString(WidgetData.KEY_URL, "https://script.google.com/macros/s/x/exec?k=y").commit();
+        assertFalse(ask("something else"));
+        assertTrue(AutoSyncWorker.leftByPc(c));
+        assertTrue(ask("sync"));
+        assertFalse("that sync is on it", AutoSyncWorker.leftByPc(c));
+        assertEquals(1, WorkManager.getInstance(c).getWorkInfosForUniqueWork("tracker-auto").get().size());
+    }
+
+    /** 5.14: 20 seconds after the last tap, and a tap never cuts off a sync that is saving. */
+    @Test
+    public void aTapWaitsForARunningSync() throws Exception {
+        WorkManager wm = WorkManager.getInstance(c);
+        assertTrue(AutoSyncWorker.WAIT_S <= 20);
+        AutoSyncWorker.soon(c);
+        java.util.UUID first = wm.getWorkInfosForUniqueWork("tracker-auto").get().get(0).getId();
+        assertEquals(AutoSyncWorker.WAIT_S * 1000, wm.getWorkInfoById(first).get().getInitialDelayMillis());
+        AutoSyncWorker.started();
+        try {
+            AutoSyncWorker.soon(c);
+            AutoSyncWorker.now(c);
+            assertEquals("the running one is left alone", first, wm.getWorkInfosForUniqueWork("tracker-auto").get().get(0).getId());
+        } finally {
+            assertTrue("and it knows something came", AutoSyncWorker.ended());
+        }
+        AutoSyncWorker.started();
+        assertFalse(AutoSyncWorker.ended());
+        AutoSyncWorker.soon(c);
+        assertFalse("none running: the wait starts again", first.equals(wm.getWorkInfosForUniqueWork("tracker-auto").get().get(0).getId()));
+    }
+
+    private boolean ask(String what) {
+        return c.getContentResolver().call(android.net.Uri.parse("content://com.tracker.widgets.sync"), what, null, null).getBoolean("ok");
+    }
+
+    @Test
+    public void onlyAnAppWithMyKeyCanAsk() {
+        assertTrue(SyncDoor.mine(c, android.os.Process.myUid()));
+        int other = 10_777;
+        org.robolectric.shadows.ShadowPackageManager pm = org.robolectric.Shadows.shadowOf(c.getPackageManager());
+        android.content.pm.PackageInfo p = new android.content.pm.PackageInfo();
+        p.packageName = "someone.else";
+        p.applicationInfo = new android.content.pm.ApplicationInfo();
+        p.applicationInfo.packageName = p.packageName;
+        p.applicationInfo.uid = other;
+        p.signatures = new android.content.pm.Signature[]{new android.content.pm.Signature("aabb")};
+        pm.installPackage(p);
+        pm.setPackagesForUid(other, p.packageName);
+        assertFalse(SyncDoor.mine(c, other));
+        assertFalse("nobody", SyncDoor.mine(c, 10_778));
+        android.content.pm.PackageInfo q = new android.content.pm.PackageInfo();
+        q.packageName = "my.other.app";
+        q.applicationInfo = new android.content.pm.ApplicationInfo();
+        q.applicationInfo.packageName = q.packageName;
+        q.applicationInfo.uid = 10_779;
+        q.signatures = pm.getInternalMutablePackageInfo(c.getPackageName()).signatures = new android.content.pm.Signature[]{new android.content.pm.Signature("ccdd")};
+        pm.installPackage(q);
+        pm.setPackagesForUid(10_779, q.packageName);
+        assertTrue("signed with my key", SyncDoor.mine(c, 10_779));
+        assertFalse(SyncDoor.mine(c, other));
+        org.robolectric.shadows.ShadowBinder.setCallingUid(other);
+        try {
+            ask("sync");
+            org.junit.Assert.fail("it let a stranger in");
+        } catch (SecurityException right) {
+            // as it should
+        } finally {
+            org.robolectric.shadows.ShadowBinder.reset();
+        }
     }
 
     @Test

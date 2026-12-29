@@ -18,6 +18,11 @@ and clears the row. Entries: `water {oz}`, `food {text}`, `supps {on, which}`, `
 `quick {text}` (both sorted by the Inbox with Claude). Since 5.8 also `ask {ask, pick | text | guess | drop}` (a question about a photo),
 `ask {ask, shares:[1, 0.5, 0], picks, pay}` (a shared receipt), `photo {…, shared}` and `sug {…, shares}` (a split receipt). Until the Tracker has applied an entry, the widgets draw it as pending (⏳).
 
+The app doesn't wait for the Tracker to be opened: 20 seconds after the last tap it runs the Tracker out of sight until the
+queue is empty (`AutoSyncWorker`, needs the one-time Claude sign-in in the app). A tap during such a sync is taken in by the
+same one. Since 5.14 my PC's assistant can put entries in the same queue, and its phone app then asks for a sync through
+`SyncDoor`, which only answers an app signed with the same key. Without that, the 30-minute refresh finds them.
+
 The widgets are only as fresh as the last time the Tracker was open; each one says how long ago that was.
 
 ## Widgets

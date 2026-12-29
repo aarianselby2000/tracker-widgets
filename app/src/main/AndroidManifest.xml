@@ -17,6 +17,7 @@
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
     <queries>
+        <package android:name="com.claudepc" />
         <package android:name="com.google.android.apps.healthdata" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -98,6 +99,10 @@
         </activity-alias>
 
         <receiver android:name=".ActionReceiver" android:exported="false" />
+
+        <!-- My PC logged something: take it in now, out of sight. It answers only to an app signed with the same key. -->
+        <provider android:name=".SyncDoor" android:authorities="com.tracker.widgets.sync" android:exported="true"
+            tools:ignore="ExportedContentProvider" />
 
         <service
             android:name=".ListService"

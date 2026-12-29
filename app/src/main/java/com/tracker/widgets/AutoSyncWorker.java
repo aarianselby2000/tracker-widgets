@@ -21,19 +21,56 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Sync on its own (4.3, my request): about 2 minutes after the last tap on any widget, if the Tracker still hasn't taken
- * in what was sent, this runs the Tracker out of sight (no window, nothing on screen) until the sheet's queue is empty
- * and fresh widget data is written, then closes it. Every new tap restarts the 2 minutes. If Android pauses it (battery
- * saver), what's waiting stays waiting and ⟳ Sync still works.
+ * Sync on its own (4.3, my request): about 20 seconds after the last tap on any widget (2 minutes until 5.13), if the
+ * Tracker still hasn't taken in what was sent, this runs the Tracker out of sight (no window, nothing on screen) until the
+ * sheet's queue is empty and fresh widget data is written, then closes it. Every new tap restarts the 20 seconds, but never
+ * cuts off a sync that is running: that one takes the new tap in too. If Android pauses it (battery saver), what's waiting
+ * stays waiting and ⟳ Sync still works.
  */
 public class AutoSyncWorker extends Worker {
     public AutoSyncWorker(@NonNull Context c, @NonNull WorkerParameters p) { super(c, p); }
 
-    /** (Re)starts the 2-minute wait. */
+    static final long WAIT_S = 20;
+    private static boolean running, more;   // more: something came while a sync was running
+
+    /** True if one is running: it looks again when it's done, and isn't cut off while the Tracker is saving. */
+    private static synchronized boolean leaveIt() {
+        if (running) more = true;
+        return running;
+    }
+
+    static synchronized void started() { running = true; more = false; }
+
+    /** Did something come in the meantime? */
+    static synchronized boolean ended() {
+        boolean m = more;
+        running = more = false;
+        return m;
+    }
+
+    /** (Re)starts the wait. */
     static void soon(Context c) {
+        if (leaveIt()) return;
         Constraints net = new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build();
         WorkManager.getInstance(c).enqueueUniqueWork("tracker-auto", ExistingWorkPolicy.REPLACE,
-                new OneTimeWorkRequest.Builder(AutoSyncWorker.class).setConstraints(net).setInitialDelay(2, TimeUnit.MINUTES).build());
+                new OneTimeWorkRequest.Builder(AutoSyncWorker.class).setConstraints(net).setInitialDelay(WAIT_S, TimeUnit.SECONDS).build());
+    }
+
+    /** At once: my PC put something in the queue (5.14). */
+    static void now(Context c) {
+        WidgetData.prefs(c).edit().putLong("pc_sync_at", System.currentTimeMillis()).apply();
+        if (leaveIt()) return;
+        OneTimeWorkRequest.Builder b = new OneTimeWorkRequest.Builder(AutoSyncWorker.class)
+                .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build());
+        if (android.os.Build.VERSION.SDK_INT >= 31) b.setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST);
+        WorkManager.getInstance(c).enqueueUniqueWork("tracker-auto", ExistingWorkPolicy.REPLACE, b.build());
+    }
+
+    /** Something from my PC still waits and nobody said so (this phone was away): the 30-minute refresh sees it. */
+    static boolean leftByPc(Context c) {
+        if (System.currentTimeMillis() - WidgetData.prefs(c).getLong("pc_sync_at", 0) < 10 * 60_000L) return false;   // that one is on it
+        for (String id : WidgetData.waiting(c)) if (id.startsWith("pc")) return true;
+        return false;
     }
 
     /** Minutes until another try when a sync ended with something still waiting (5.13): Claude was busy, or no connection. -1: none. */
@@ -55,9 +92,18 @@ public class AutoSyncWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        Result r = sync();
-        if (!isStopped() && TrackerWeb.signedIn()) retryLater(getApplicationContext());
-        return r;
+        Context c = getApplicationContext();
+        started();
+        boolean came = false;
+        try {
+            sync();
+        } finally {
+            came = ended();
+        }
+        if (came && (Phone.unsent(c) > 0 || !WidgetData.waiting(c).isEmpty())) {
+            soon(c);   // what came too late for this one; it replaces this work, so nothing may follow it here
+        } else if (!isStopped() && TrackerWeb.signedIn()) retryLater(c);
+        return Result.success();
     }
 
     private Result sync() {

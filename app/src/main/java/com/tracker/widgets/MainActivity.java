@@ -263,7 +263,7 @@ public class MainActivity extends Activity {
     private void showSync() {
         boolean in = TrackerWeb.signedIn();
         ((TextView) findViewById(R.id.sync_t)).setText(in
-                ? "✓ Signed in to Claude here. Sync (on any widget or the home screen) opens the Tracker out of sight for a few seconds so it adds what the widgets sent. It also runs by itself 2 minutes after your last tap."
+                ? "✓ Signed in to Claude here. Sync (on any widget or the home screen) opens the Tracker out of sight for a few seconds so it adds what the widgets sent. It also runs by itself 20 seconds after your last tap."
                 : "Widgets send to the sheet; only the Tracker can add it to your data, so Sync needs to open the Tracker here. Sign in to Claude once to let it.");
         ((TextView) findViewById(R.id.sync_signin)).setText(in ? "Open the Tracker here" : "Sign in to Claude");
         TextView note = findViewById(R.id.h_note);
