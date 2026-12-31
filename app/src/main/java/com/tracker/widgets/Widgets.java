@@ -134,7 +134,6 @@ final class Widgets {
                 m.notifyAppWidgetViewDataChanged(id, R.id.cal_list);
             }
         }
-        if (all || on.contains(StepsWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, StepsWidget.class))) m.updateAppWidget(id, Extras.steps(c, id));
         if (all || on.contains(InboxWidget.class)) for (int id : m.getAppWidgetIds(new ComponentName(c, InboxWidget.class))) {
             if (ArtView.show(c, m, "inbox", id)) continue;
             m.updateAppWidget(id, inbox(c, d, id));
@@ -803,7 +802,7 @@ final class Widgets {
     /** Sync is running (the Sync button was tapped in the last 30 seconds and hasn't finished). */
     static boolean syncing(Context c) {
         long t = WidgetData.prefs(c).getLong("syncing_at", 0);
-        return t > 0 && System.currentTimeMillis() - t < 30_000;
+        return t > 0 && System.currentTimeMillis() - t < 60_000;   // the laptop answers within 45 s
     }
 
     /** ⟳ Sync: sends what's waiting, fetches the Tracker's latest and rereads the phone's data, in the background (BgSyncWorker, 5.6). */

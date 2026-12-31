@@ -73,6 +73,13 @@ public class FormTest {
         throw new AssertionError("no " + k.getSimpleName());
     }
 
+    private static Switch sw(EntryActivity a, String title) {
+        List<View> l = new ArrayList<>();
+        all(root(a), l);
+        for (View v : l) if (v instanceof Switch && title.contentEquals(v.getContentDescription())) return (Switch) v;
+        throw new AssertionError("no switch " + title);
+    }
+
     private void shot(EntryActivity a, String name) throws Exception {
         String out = System.getProperty("art.out", "");
         if (out.isEmpty() || android.os.Build.VERSION.SDK_INT != 35) return;
@@ -100,7 +107,7 @@ public class FormTest {
         EntryActivity a = k.get();
         assertTrue("says Send photo", find(a, "Send photo") != null && find(a, "Add") == null);
         shot(a, "form_photo");
-        one(a, Switch.class).performClick();
+        sw(a, "Shared meal").performClick();
         one(a, EditText.class).setText("ate half");
         find(a, "Mom").performClick();
         Bundle keep = new Bundle();
@@ -113,6 +120,24 @@ public class FormTest {
         assertEquals("ate half", e.optString("note"));
         assertEquals("Mom", e.optString("pay"));
         assertTrue(a.isFinishing());
+    }
+
+    /** 5.16: a photo of what was left goes to the last meal, so there's nothing to pay or share. */
+    @Test
+    public void leftoversPhoto() throws Exception {
+        Bundle had = new Bundle();
+        had.putString("photo", "AAAA");
+        EntryActivity a = Robolectric.buildActivity(EntryActivity.class, new Intent().putExtra("mode", "food")).create(had).start().resume().get();
+        assertTrue(find(a, "Mom") != null);
+        sw(a, "Leftovers").performClick();
+        shot(a, "form_left");
+        assertEquals("nothing to pay", null, find(a, "Mom"));
+        assertEquals("nothing to share", null, find(a, "Shared meal"));
+        find(a, "Send photo").performClick();
+        JSONObject e = last();
+        assertTrue(e.optBoolean("left"));
+        assertEquals("skip", e.optString("pay"));
+        assertEquals(false, e.optBoolean("shared"));
     }
 
     @Test

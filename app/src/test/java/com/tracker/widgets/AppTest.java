@@ -37,7 +37,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The app itself: its home page, each widget's page, Settings, and the small Sync card. With -PartOut it also saves pictures. */
+/** The app itself: its home page, each widget's page, and Settings. With -PartOut it also saves pictures. */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = {35, 28}, qualifiers = "w411dp-h915dp-xxhdpi")
@@ -133,8 +133,15 @@ public class AppTest {
         a.onBackPressed();
         assertEquals("back goes home", View.VISIBLE, a.findViewById(R.id.home_page).getVisibility());
         assertFalse(a.isFinishing());
-        a.findViewById(R.id.sync_now).performClick();
-        assertEquals(SyncActivity.class.getName(), shadowOf(a).getNextStartedActivity().getComponent().getClassName());
+        TextView sync = a.findViewById(R.id.sync_now);
+        assertEquals("Sync now", sync.getText().toString());
+        sync.performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("in the background, like the widgets' own (6.0)", 1, androidx.work.WorkManager.getInstance(c).getWorkInfosForUniqueWork("tracker-sync").get().size());
+        assertEquals("Syncing…", sync.getText().toString());
+        WidgetData.prefs(c).edit().putLong("syncing_at", 0).commit();
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2));
+        assertEquals("Sync now", sync.getText().toString());
     }
 
     /** Every page is in its widget's colors (the widgets' are in art.js), with a drawing on its tile. */
@@ -174,28 +181,30 @@ public class AppTest {
         a.findViewById(R.id.gear).performClick();
         a.findViewById(R.id.show_data).performClick();
         check("settings", r, old);
-        check("sync", root(Robolectric.buildActivity(SyncActivity.class).create().get()), old);
     }
 
     private static void check(String page, View r, List<Integer> old) {
         for (TextView t : texts(r)) assertFalse(page + ": \"" + t.getText() + "\" is " + Integer.toHexString(t.getCurrentTextColor()), old.contains(t.getCurrentTextColor()));
     }
 
+    /** Settings says who syncs: my laptop when Claude Infinite is on this phone, else this phone (6.0). */
     @Test
-    public void syncCard() throws Exception {
-        SyncActivity a = Robolectric.buildActivity(SyncActivity.class).create().get();
-        View r = root(a);
-        TextView s = a.findViewById(R.id.sync_status), b = a.findViewById(R.id.sync_action);
-        s.setText("Opening the Tracker to add 2 waiting…");
-        shot(r, "app_sync", 1233, 0);
-        assertEquals(View.GONE, b.getVisibility());
-        s.setText("To add what the widgets sent, the Tracker has to open. Sign in to Claude once in Tracker Widgets so Sync can do that here.");
-        b.setText("Sign in");
-        b.setVisibility(View.VISIBLE);
-        shot(r, "app_sync2", 1233, 0);
-        a.findViewById(R.id.sync_close).performClick();
-        shadowOf(Looper.getMainLooper()).idle();
-        assertTrue(a.isFinishing());
+    public void saysWhoSyncs() {
+        MainActivity a = app();
+        assertTrue(a.findViewById(R.id.sync_t) instanceof TextView);
+        assertFalse(((TextView) a.findViewById(R.id.sync_t)).getText().toString().contains("laptop"));
+        assertEquals("nothing can sync yet", View.VISIBLE, a.findViewById(R.id.h_note).getVisibility());
+        android.content.pm.ProviderInfo i = new android.content.pm.ProviderInfo();
+        i.authority = "com.claudepc.sync";
+        i.packageName = "com.claudepc";
+        i.name = TrackerRunTest.Infinite.class.getName();
+        shadowOf(c.getPackageManager()).addOrUpdateProvider(i);
+        a = app();
+        assertTrue(((TextView) a.findViewById(R.id.sync_t)).getText().toString().contains("laptop"));
+        assertEquals(View.GONE, a.findViewById(R.id.h_note).getVisibility());
+        WidgetData.prefs(c).edit().putString("pc_no", "You need to sign in to Claude for the Tracker once on this PC, in Settings.").commit();
+        a = app();
+        assertTrue("and why it didn't", ((TextView) a.findViewById(R.id.sync_t)).getText().toString().contains("once on this PC"));
     }
 
     /** Health Connect's "why do you want this" page says where steps really go (ActivitySend: the sheet, then the Tracker). */
@@ -227,11 +236,6 @@ public class AppTest {
             if (t[1].equals("health")) shot(r, "app_big_health", 960, 3400);
             a.findViewById(R.id.det_back).performClick();
         }
-        SyncActivity s = Robolectric.buildActivity(SyncActivity.class, new Intent()).create().get();
-        ((TextView) s.findViewById(R.id.sync_status)).setText("Opening the Tracker to add 2 waiting…");
-        shot(root(s), "app_big_sync", 960, 0);
-        lay(root(s), 960, 0);
-        assertTrue("the Sync card keeps its close button", s.findViewById(R.id.sync_close).getWidth() >= 90);
     }
 
     private static void whole(TextView t) {

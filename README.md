@@ -22,6 +22,8 @@ The app doesn't wait for the Tracker to be opened: 20 seconds after the last tap
 queue is empty (`AutoSyncWorker`, needs the one-time Claude sign-in in the app). A tap during such a sync is taken in by the
 same one. Since 5.14 my PC's assistant can put entries in the same queue, and its phone app then asks for a sync through
 `SyncDoor`, which only answers an app signed with the same key. Without that, the 30-minute refresh finds them.
+Since 6.0 the PC also does the syncing: `TrackerRun` asks it through that phone app (`com.claudepc.sync`), and the hidden Tracker on
+the phone is only the fallback for when the PC is off, asleep or signed out. Never both at once.
 
 The widgets are only as fresh as the last time the Tracker was open; each one says how long ago that was.
 
@@ -52,9 +54,9 @@ A published CSV link of the Widget tab still works for reading only.
 ## Build and release
 Needs Java 17, the Android SDK (platform 35) and Gradle 8.9.
 ```
-gradle --no-daemon assembleDebug -PupdateRepo=aarianselby2000/tracker-widgets
+gradle --no-daemon assembleRelease -PupdateRepo=aarianselby2000/tracker-widgets
 ```
-Output: `app/build/outputs/apk/debug/app-debug.apk` (debug-signed; updates must be signed with the same debug key).
+Output: `app/build/outputs/apk/release/app-release.apk` (unused code left out by R8, see `app/shrink.pro`; signed with the debug key, and updates must keep that key).
 
 To publish a version: raise `versionCode`/`versionName` in `app/build.gradle`, build, then
 `gh release create b<versionCode> TrackerWidgets.apk --title "<versionName>" --notes "<what changed>"`.

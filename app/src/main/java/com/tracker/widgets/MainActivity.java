@@ -69,7 +69,10 @@ public class MainActivity extends Activity {
         findViewById(R.id.perm_screen_b).setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         findViewById(R.id.perm_steps_b).setOnClickListener(v -> connectSteps());
         findViewById(R.id.steps_hc).setOnClickListener(v -> openHcHome());
-        findViewById(R.id.sync_now).setOnClickListener(v -> startActivity(new Intent(this, SyncActivity.class)));
+        findViewById(R.id.sync_now).setOnClickListener(v -> {
+            if (!Widgets.syncing(this)) BgSyncWorker.start(getApplicationContext(), false);
+            syncState();
+        });
         findViewById(R.id.sync_signin).setOnClickListener(v -> startActivity(new Intent(this, TrackerWebActivity.class)));
         goalField(R.id.step_goal, "steps_goal", Extras.goal(this), 500);
         goalField(R.id.goal_min, "steps_goal_min", Extras.goalMin(this), 5);
@@ -77,7 +80,7 @@ public class MainActivity extends Activity {
         goalField(R.id.screen_limit, "screen_limit", Extras.screenLimit(this), 15);
     }
 
-    /** A goal box for the Steps rings: saved as you type (once it's at least the minimum) and the widget redrawn. */
+    /** A goal box: saved as you type, once it's at least the minimum. */
     private void goalField(int id, String key, int now, int min) {
         EditText f = findViewById(id);
         f.setText(String.valueOf(now));
@@ -260,15 +263,30 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "Open Settings and search for Health Connect.", Toast.LENGTH_LONG).show();
     }
 
+    /** The big button says "Syncing…" until it's done. */
+    private void syncState() {
+        boolean on = Widgets.syncing(this);
+        TextView b = findViewById(R.id.sync_now);
+        b.setText(on ? "Syncing…" : "Sync now");
+        b.removeCallbacks(syncLook);
+        if (on) b.postDelayed(syncLook, 1000);
+    }
+
+    private final Runnable syncLook = this::syncState;
+
     private void showSync() {
-        boolean in = TrackerWeb.signedIn();
-        ((TextView) findViewById(R.id.sync_t)).setText(in
-                ? "✓ Signed in to Claude here. Sync (on any widget or the home screen) opens the Tracker out of sight for a few seconds so it adds what the widgets sent. It also runs by itself 20 seconds after your last tap."
+        syncState();
+        boolean in = TrackerWeb.signedIn(), pc = TrackerRun.pcApp(this);
+        String no = TrackerRun.last(this);
+        ((TextView) findViewById(R.id.sync_t)).setText(pc
+                ? "Your laptop takes in what the widgets send, through Claude Infinite, about 20 seconds after your last tap. When it can't, this phone does it itself"
+                        + (in ? "." : ", once you sign in to Claude here.") + (no.isEmpty() ? "" : "\n\nWhy the laptop didn't last time: " + no)
+                : in ? "✓ Signed in to Claude here. Sync opens the Tracker out of sight for a few seconds so it adds what the widgets sent. It also runs by itself 20 seconds after your last tap."
                 : "Widgets send to the sheet; only the Tracker can add it to your data, so Sync needs to open the Tracker here. Sign in to Claude once to let it.");
         ((TextView) findViewById(R.id.sync_signin)).setText(in ? "Open the Tracker here" : "Sign in to Claude");
         TextView note = findViewById(R.id.h_note);
         note.setText("Sign in to Claude in Settings so Sync can reach the Tracker.");
-        note.setVisibility(in ? View.GONE : View.VISIBLE);
+        note.setVisibility(in || pc && no.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     /** What the app sees of Health Connect, in words, for the line under Steps. */

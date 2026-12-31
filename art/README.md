@@ -24,5 +24,5 @@ very small (under 230 x 150 dp) always use the older layout.
 Both need example data that isn't in the repo.
 - `ArtTest`: `gradle testDebugUnitTest --tests '*ArtTest*' -PartData=<folder of {kind, data} files> -PartOut=<folder>` draws each example to a PNG.
 - `TapTest`: `-PartWidget=<the Tracker's widget json>` puts every widget on a pretend home screen, taps it and checks what's sent.
-- `AppTest`: opens each page of the app and the Sync card, and checks the colors, the buttons and a narrow phone with big text. Works without example data.
+- `AppTest`: opens each page of the app, and checks the colors, the buttons and a narrow phone with big text. Works without example data.
 - `FormTest` checks the Add food form and typed answers and needs nothing.

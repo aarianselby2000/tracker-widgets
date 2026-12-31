@@ -21,9 +21,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Steps, calories and active time from Health Connect (Samsung Health, Google Fit and others sync into it), for the Steps widget.
- * Health Connect lets an app read only while it's open unless background reading is allowed, so the widget's ⟳ Sync
- * (SyncActivity) reads while briefly "open".
+ * Steps, calories and active time from Health Connect (Samsung Health, Google Fit and others sync into it), for the Tracker's
+ * Health section. Health Connect lets an app read only while it's open unless background reading is allowed.
  */
 object StepsHC {
     private const val BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"

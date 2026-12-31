@@ -49,7 +49,6 @@ public class ListService extends RemoteViewsService {
     }
 
     static final int[][] PILLS4 = {{R.id.s0, R.id.s0_bg, R.id.s0_t}, {R.id.s1, R.id.s1_bg, R.id.s1_t}, {R.id.s2, R.id.s2_bg, R.id.s2_t}, {R.id.s3, R.id.s3_bg, R.id.s3_t}};
-    static final int[][] PILLS5 = {{R.id.b0, R.id.b0_bg, R.id.b0_t}, {R.id.b1, R.id.b1_bg, R.id.b1_t}, {R.id.b2, R.id.b2_bg, R.id.b2_t}, {R.id.b3, R.id.b3_bg, R.id.b3_t}, {R.id.b4, R.id.b4_bg, R.id.b4_t}};
     // School's two status sets: [value, label, hue].
     static final Object[][] HW = {{"todo", "To do", 4}, {"doing", "Doing", 32}, {"done", "Done", 130}};
     static final Object[][] EXAM = {{"todo", "Not started", 4}, {"doing", "Studying", 32}, {"ready", "Ready", 200}, {"done", "Taken", 130}};
@@ -154,14 +153,6 @@ public class ListService extends RemoteViewsService {
                     JSONArray a = new JSONArray(WidgetData.prefs(c).getString("sc_rows_" + wid, "[]"));
                     for (int i = 0; i < a.length(); i++) if (a.optJSONArray(i) != null) rows.add(a.optJSONArray(i));
                 } catch (Exception ignored) {}
-            } else if (kind.equals("steps")) {
-                // The Steps widget's past days, newest first (today is at the top of the widget, so it's left out).
-                try {
-                    JSONArray days = new JSONArray(WidgetData.prefs(c).getString("steps", "[]"));
-                    int last = days.length() - 1;
-                    if (last >= 0 && java.time.LocalDate.now().toString().equals(days.getJSONArray(last).optString(0))) last--;
-                    for (int i = last; i >= 0; i--) rows.add(days.getJSONArray(i));
-                } catch (Exception ignored) {}
             } else if (kind.startsWith("pages:")) {
                 JSONObject pg = w.optJSONObject("pages");
                 JSONArray a = pg != null ? pg.optJSONArray(kind.substring(6)) : null;
@@ -221,7 +212,6 @@ public class ListService extends RemoteViewsService {
             if (kind.equals("inbox")) return inbox(r);
             if (kind.equals("acct")) return account(r.optJSONObject(0), pos);
             if (kind.equals("foods")) return foodRow(r);
-            if (kind.equals("steps")) return stepDay(r);
             if (kind.equals("apps") && "b".equals(r.optString(3))) return Extras.battRow(c, r.optString(0), r.optString(1), r.optDouble(2), rows.get(0).optDouble(2), k);
             if (kind.equals("apps")) return Extras.appRow(c, r.optString(0), r.optLong(1), rows.isEmpty() ? 1 : rows.get(0).optLong(1), k);
             if (kind.equals("cal")) return calRow(r);
@@ -340,17 +330,6 @@ public class ListService extends RemoteViewsService {
                 b.append(" · " + p + " g P");
                 b.setSpan(new android.text.style.ForegroundColorSpan(0xFF6B9CEC), s2, b.length(), 0);
             }
-        }
-
-        /** One past day in the Steps widget: [date, steps (-1 = no data), …] as a bar toward the goal. */
-        RemoteViews stepDay(JSONArray x) {
-            int goal = Extras.goal(c);
-            long s = x.optLong(1, -1);
-            java.time.LocalDate dd = java.time.LocalDate.parse(x.optString(0));
-            String lab = dd.equals(java.time.LocalDate.now().minusDays(1)) ? "Yesterday" : dd.format(java.time.format.DateTimeFormatter.ofPattern("EEE M/d", java.util.Locale.US));
-            if (s < 0) return Pages.row(c, new JSONArray().put("bar").put(lab).put("no data").put(0).put("b"), k);
-            return Pages.row(c, new JSONArray().put("bar").put(lab).put(String.format(java.util.Locale.US, "%,d", s))
-                    .put((int) Math.min(100, s * 100 / goal)).put(s >= goal ? "g" : "b"), k);
         }
 
         /** A food card with ＋ (add it again), or a section heading. Pending entries have no ＋. */

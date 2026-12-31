@@ -65,14 +65,6 @@
             android:taskAffinity=".open"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!-- The widgets' Sync button: invisible, lets touches through, gone in a moment. -->
-        <activity
-            android:name=".SyncActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
         <!-- Sign in to Claude inside the app, once, so Sync can open the Tracker here. -->
         <activity
             android:name=".TrackerWebActivity"

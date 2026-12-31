@@ -1,11 +1,6 @@
 package com.tracker.widgets;
 
 import android.content.Context;
-import android.os.Handler;
-import android.os.Looper;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
-
 import androidx.annotation.NonNull;
 import androidx.work.Constraints;
 import androidx.work.ExistingWorkPolicy;
@@ -15,15 +10,11 @@ import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Sync on its own (4.3, my request): about 20 seconds after the last tap on any widget (2 minutes until 5.13), if the
- * Tracker still hasn't taken in what was sent, this runs the Tracker out of sight (no window, nothing on screen) until the
- * sheet's queue is empty and fresh widget data is written, then closes it. Every new tap restarts the 20 seconds, but never
+ * Tracker still hasn't taken in what was sent, it gets taken in out of sight (TrackerRun: my laptop, or else this phone). Every new tap restarts the 20 seconds, but never
  * cuts off a sync that is running: that one takes the new tap in too. If Android pauses it (battery saver), what's waiting
  * stays waiting and ⟳ Sync still works.
  */
@@ -102,53 +93,18 @@ public class AutoSyncWorker extends Worker {
         }
         if (came && (Phone.unsent(c) > 0 || !WidgetData.waiting(c).isEmpty())) {
             soon(c);   // what came too late for this one; it replaces this work, so nothing may follow it here
-        } else if (!isStopped() && TrackerWeb.signedIn()) retryLater(c);
+        } else if (!isStopped() && TrackerRun.can(c)) retryLater(c);
         return Result.success();
     }
 
-    private Result sync() {
+    private void sync() {
         Context c = getApplicationContext();
-        if (Widgets.syncing(c)) return Result.success();   // ⟳ Sync is already doing it
+        if (Widgets.syncing(c)) return;   // ⟳ Sync is already doing it
         try {
             if (Phone.unsent(c) > 0) Phone.flush(c);
-            if (WidgetData.refresh(c) != null) return Result.success();
-        } catch (Throwable t) { return Result.success(); }
-        if (WidgetData.waiting(c).isEmpty() || !TrackerWeb.signedIn()) { Widgets.updateAll(c); return Result.success(); }
-
-        long start = System.currentTimeMillis();
-        Handler h = new Handler(Looper.getMainLooper());
-        AtomicReference<WebView> web = new AtomicReference<>();
-        AtomicBoolean login = new AtomicBoolean(false);
-        CountDownLatch made = new CountDownLatch(1);
-        h.post(() -> {
-            try {
-                WebView w = TrackerWeb.make(c);
-                w.setWebViewClient(new WebViewClient() {
-                    @Override public void onPageFinished(WebView view, String url) { if (TrackerWeb.isLogin(url)) login.set(true); }
-                });
-                // Not on screen: give it a phone-sized page so it lays out as it would in Sync.
-                w.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
-                        android.view.View.MeasureSpec.makeMeasureSpec(1400, android.view.View.MeasureSpec.EXACTLY));
-                w.layout(0, 0, 1080, 1400);
-                w.onResume();
-                w.resumeTimers();
-                w.loadUrl(WidgetData.TRACKER_URL);
-                web.set(w);
-            } catch (Throwable ignored) {}
-            made.countDown();
-        });
-        try {
-            made.await(15, TimeUnit.SECONDS);
-            // Every 5 seconds for up to 2 minutes: queue empty and fresh data written?
-            while (web.get() != null && !login.get() && !isStopped() && System.currentTimeMillis() - start < 120_000) {
-                Thread.sleep(5000);
-                if (WidgetData.refresh(c) == null && WidgetData.waiting(c).isEmpty() && Phone.updatedAt(c) >= start - 5000) break;
-            }
-        } catch (InterruptedException ignored) {
-        } finally {
-            h.post(() -> { WebView w = web.getAndSet(null); if (w != null) { w.stopLoading(); w.destroy(); } });
-        }
+            if (WidgetData.refresh(c) != null) return;
+        } catch (Throwable t) { return; }
+        if (!WidgetData.waiting(c).isEmpty() && TrackerRun.can(c)) TrackerRun.go(c, 120_000, false, this::isStopped, () -> {});
         Widgets.updateAll(c);
-        return Result.success();
     }
 }

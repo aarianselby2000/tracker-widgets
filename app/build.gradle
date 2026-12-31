@@ -10,10 +10,19 @@ android {
         applicationId 'com.tracker.widgets'
         minSdk 28
         targetSdk 35
-        versionCode 57
-        versionName '5.16'
+        versionCode 58
+        versionName '6.0'
         // owner/repo whose GitHub releases hold new versions (see Updater.java)
         buildConfigField 'String', 'UPDATE_REPO', '"' + (project.findProperty('updateRepo') ?: 'aarianselby2000/tracker-widgets') + '"'
+    }
+    buildTypes {
+        // What goes on the phone (6.0): unused code left out, same debug key as before so it updates in place.
+        release {
+            minifyEnabled true
+            shrinkResources true
+            signingConfig signingConfigs.debug
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'shrink.pro'
+        }
     }
     buildFeatures { buildConfig true }
     testOptions { unitTests { includeAndroidResources = true; all { systemProperty 'art.data', (project.findProperty('artData') ?: ''); systemProperty 'art.out', (project.findProperty('artOut') ?: ''); systemProperty 'art.widget', (project.findProperty('artWidget') ?: ''); maxHeapSize '2g' } } }
