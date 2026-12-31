@@ -1173,7 +1173,29 @@ function waterPanel(x, y, w, h, oz, goal, size, flat) {
 }
 var WZC = ["#ff5a4d", "#ff5a4d", "#ffb14a", "#5cc4f5", "#7fe3c8"], WDROP = '<svg viewBox="0 0 24 24"><path d="M12 2.5c3.6 4.7 6.5 8.2 6.5 12a6.500 6.500 0 0 1-13 0c0-3.800 2.900-7.300 6.500-12z" fill="currentColor"/></svg>';
 var WBRAIN = "M42 8c-3-2-7.5 0-7.5 4-1.5 2-1 5 1 6 1 2 4.5 2.5 6.5 1 2 1.5 5.5 1 6.5-1 2-1 2.5-4 1-6 0-4-4.5-6-7.5-4z", WKID = "M35 68c-4-1-6 3-5.5 7s4 6 6 4-.5-3.5-.5-5.5 2-4.5 0-5.5zM49 68c4-1 6 3 5.5 7s-4 6-6 4 .5-3.5.5-5.5-2-4.5 0-5.5z";
-function waterLevel(h, oz, all) {
+function waterFall(h, now) {
+    var tank = Math.max(1, num(h.waterTank)), sv = num(h.waterSv), fn = num(h.waterFn), LN = Math.LN2 / 1.5;
+    var use = function (L) { return tank / 20 * (sv / tank + (1 - sv / tank) * Math.max(0, Math.min(1, (L - sv) / Math.max(1, fn - sv)))) + Math.max(0, L - tank) * LN; };
+    var L = num(h.waterNow), left = (now - num(h.waterAt)) / 36e5;
+    if (!(left > 0))
+        return L;
+    left = Math.min(left, 24);
+    var k = Math.max(.3, Math.min(1.5, num(h.waterUse) / use(L)));
+    while (left > 0) {
+        var t = Math.min(.25, left);
+        L = Math.max(0, L - k * use(L) * t);
+        left -= t;
+    }
+    return L;
+}
+function waterLevel(h, oz, all, now, wait) {
+    if (h.waterNow != null && num(h.waterTank) > 0) {
+        var goal_1 = num(h.waterTank), net_1 = Math.round(waterFall(h, now) + num(wait)), sv_1 = num(h.waterSv), fn_1 = num(h.waterFn), met = oz >= all, z_1 = met || net_1 >= goal_1 ? 4 : net_1 >= fn_1 ? 3 : net_1 >= sv_1 ? 2 : 1, go = function (v) { return fmt(Math.ceil(v)) + " oz to "; };
+        return { lost: num(h.waterL), goal: goal_1, net: net_1, sv: sv_1, fn: fn_1, two: Math.max(sv_1, Math.min(fn_1, 2 * fn_1 - goal_1)), z: z_1, c: WZC[z_1], t: fmt(net_1), end: "full",
+            name: ["", "Below survival", "Below functional", "Functional", met ? "Goal met" : "Full for now"][z_1],
+            what: ["", "Can be too little for your kidneys", "Focus and mood can slip", "Focus and energy hold up", met ? "Covered today" : "You still use it up until bed"][z_1],
+            next: met ? "" : z_1 === 1 ? go(sv_1 - net_1) + "survival" : z_1 === 2 ? go(fn_1 - net_1) + "functional" : go(all - oz) + "go" };
+    }
     var lost = num(h.waterL), goal = Math.max(1, all - lost), net = Math.round((oz - lost) * 10) / 10, sv = num(h.waterSv), fn = num(h.waterFn), z = net >= goal ? 4 : net >= fn ? 3 : net >= sv ? 2 : net >= 0 ? 1 : 0, to = function (v) { return fmt(Math.ceil(v - net)) + " oz to "; };
     return { lost: lost, goal: goal, net: net, sv: sv, fn: fn, two: Math.max(sv, Math.min(fn, 2 * fn - goal)), z: z, c: WZC[z], t: (net < 0 ? "−" : "") + fmt(Math.abs(net)),
         name: ["Below zero", "Below survival", "Below functional", "Functional", "Goal met"][z],
@@ -1231,7 +1253,7 @@ function waterLevelPanel(x, y, w, h, L, flat) {
         var on = L.net >= v[0], c = on ? "#7fe3c8" : v[1], lx = X + fw + 6;
         s += tx(lx, q[i] + 4.5, fmt(v[0]), { s: 13.5, w: 700, c: c });
         var nx = lx + tw(fmt(v[0]), 13.5, 700, F) + 4;
-        s += on ? pa("M" + n1(nx) + " " + n1(q[i]) + "l3 3 5.500-6", "none", c, 2, ' stroke-linecap="round" stroke-linejoin="round"') : i ? at('<svg viewBox="' + (i === 1 ? "32 6 20 15" : "28 66 28 15") + '">' + pa(i === 1 ? WBRAIN : WKID, c) + "</svg>", nx, q[i] - 5.5, i === 1 ? 15 : 18, i === 1 ? 11 : 10) : tw("goal", 11, 400, F) <= x + w - 3 - nx ? tx(nx, q[i] + 4, "goal", { s: 11, c: SOFT }) : "";
+        s += on ? pa("M" + n1(nx) + " " + n1(q[i]) + "l3 3 5.500-6", "none", c, 2, ' stroke-linecap="round" stroke-linejoin="round"') : i ? at('<svg viewBox="' + (i === 1 ? "32 6 20 15" : "28 66 28 15") + '">' + pa(i === 1 ? WBRAIN : WKID, c) + "</svg>", nx, q[i] - 5.5, i === 1 ? 15 : 18, i === 1 ? 11 : 10) : tw(L.end || "goal", 11, 400, F) <= x + w - 3 - nx ? tx(nx, q[i] + 4, L.end || "goal", { s: 11, c: SOFT }) : "";
     });
     Y += fh + 2;
     if (L.lost) {
@@ -1367,8 +1389,8 @@ function health(D) {
             b[2] = b[0] >= .9 && b[6] >= .95 ? 1 : 0;
         return b;
     };
-    var oz = num(h.water);
-    pend(D, "water").forEach(function (e) { return oz += num(e.oz); });
+    var oz = num(h.water), wait = 0;
+    pend(D, "water").forEach(function (e) { oz += num(e.oz); wait += num(e.oz); });
     var goal = num(h.waterG, 100) || 100, size = num(h.bottle, 40) || 40;
     var bars = [["cal", "calories", "Calories", ""], ["p", "protein", "Protein", " g"], ["c", "carbs", "Carbs", " g"], ["f", "fat", "Fat", " g"]].concat(h.na == null ? [] : [["na", "sodium", "Sodium", " mg"]], [["caf", "caffeine", "Caffeine", " mg"]]).map(function (k) { var b = bar(k[0]), t = T[k[0]]; return { k: k[1], l: k[2], v: fmt(Math.round(t[0])) + (t[1] > 0 ? " / " + fmt(Math.round(t[1])) : "") + k[3], b: b }; });
     var foot = 108, need = q ? 168 : 0;
@@ -1379,7 +1401,7 @@ function health(D) {
     }
     while (nb > 2 && H - PAD - foot - y - nb * 44 - 30 - need < 52)
         nb--;
-    var flat = nb < 4, L = h.waterL == null || !num(h.waterSv) ? null : waterLevel(h, oz, goal), ww = L ? (flat ? 148 : 114) : flat ? 128 : 90, bw = IN - 12 - ww;
+    var flat = nb < 4, L = h.waterL == null || !num(h.waterSv) ? null : waterLevel(h, oz, goal, num(D.now.ts), wait), ww = L ? (flat ? 148 : 114) : flat ? 128 : 90, bw = IN - 12 - ww;
     for (var i = 0; i < nb; i++)
         O += foodBar(PAD, y + i * 44, bw, bars[i].k, bars[i].l, bars[i].v, bars[i].b);
     O += L ? waterLevelPanel(W - PAD - ww, y, ww, nb * 44 - 6, L, flat) : waterPanel(W - PAD - ww, y, ww, nb * 44 - 6, oz, goal, size, flat);

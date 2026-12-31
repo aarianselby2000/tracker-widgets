@@ -175,7 +175,8 @@ final class Widgets {
         Double water = h != null ? opt(h, "water") : num(d.get("water_oz")), waterG = h != null ? opt(h, "waterG") : num(d.get("water_goal_oz"));
         double addW = Phone.pendingWater(c);
         if (addW > 0) water = (water == null ? 0 : water) + addW;
-        double lost = h != null ? h.optDouble("waterL", 0) : 0;
+        // Tracker v164 and newer: drunk today against the day's goal. Before that, what was taken away came off both.
+        double lost = h != null && !h.has("waterNow") ? h.optDouble("waterL", 0) : 0;
         if (lost > 0 && waterG != null) { water = (water == null ? 0 : water) - lost; waterG -= lost; }
         // Foods added again from the widget count right away (their numbers are known).
         for (JSONObject e : Phone.pendingOf(c, "food")) if (e.has("kcal")) {
