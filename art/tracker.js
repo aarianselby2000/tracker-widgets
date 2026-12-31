@@ -90,6 +90,11 @@ var SECFX={};
         if(fo===1)o+=drip(W-6,26,'#b9a82a',0);
         if(fo>=2){const pw=[0,0,.18,.38,.5,.5][fo];o+='<path d="M'+(W-2)+' 17 q6 2 4 10 q-2 6 -6 2" fill="#b9a82a"/><ellipse class="hb-bulge" cx="'+(W*(1-pw))+'" cy="32" rx="'+(W*pw)+'" ry="'+(fo>=3?3.8:3)+'" fill="#9a8c22"/><rect x="'+(W*(1-pw*1.4))+'" y="30.6" width="'+(W*pw*.6)+'" height="1.2" rx=".6" fill="#efe7a8"/>';const nd=[0,0,3,5,8,10][fo];for(let k=0;k<nd;k++)o+=drip(W-8-k*Math.min(24,(W-b)/nd),26,'#b9a82a',k*.35,2,fo>=3?'hb-drip2':'hb-drip')}
         if(fo===5)o+=fireAt(b+4,W,24,12)+smokes(b,W,5);return o},
+      // salt (version 165): a pale crust of small cubes; over the limit it reddens and grains pour off the end
+      sodium(W,X,s){const b=Math.min(3,s.b),e=b?W-2:X,C=[["#6f86a3","#dbe7f4","#f4f8fc"],["#8d7f92","#efdfe6","#fbf4f6"],["#a4626c","#f2c9cd","#fdeef0"],["#a83a44","#ffb3b3","#ffe6e6"]][b];
+        let o=T(W);if(e>4)o+='<rect x="0" y="10" width="'+e+'" height="14" rx="7" fill="'+C[0]+'"/><rect x="4" y="10" width="'+Math.max(0,e-8)+'" height="3.5" rx="1.7" fill="'+C[1]+'" opacity=".75"/>';
+        for(let x=9,k=0;x<e-9;x+=13,k++){const z=4+k*7%3,y=13.5+k*5%5;o+='<rect x="'+x+'" y="'+y+'" width="'+z+'" height="'+z+'" rx=".8" transform="rotate('+(k*31%60-30)+' '+(x+z/2)+' '+(y+z/2)+')" fill="'+C[2]+'" opacity="'+(.95-k%3*.2)+'"/>'}
+        for(let k=0;k<[0,3,5,7][b];k++)o+='<rect class="hb-fall2" style="animation-delay:'+(k*.23).toFixed(2)+'s" x="'+(W-34+k*5)+'" y="4" width="3.6" height="3.6" fill="'+C[2]+'"/>';return o},
       caffeine(W,X,s){const b=s.b;if(b>=4)return caf45(W,b);
         if(!b){let o=T(W);if(X>4)o+='<rect x="0" y="10" width="'+X+'" height="14" rx="7" fill="#4a2c1a"/><rect x="4" y="10" width="'+Math.max(0,X-8)+'" height="3.5" rx="1.7" fill="#c8915a"/>';
           if(X>14)for(let k=0;k<3;k++)o+='<path class="hb-up" style="animation-delay:'+k*.8+'s" d="M'+(X-14+k*6)+' 8 q-3 -4 0 -8 q3 -4 0 -8" fill="none" stroke="#d9cbb8" stroke-width="1.6" stroke-linecap="round"/>';return o}

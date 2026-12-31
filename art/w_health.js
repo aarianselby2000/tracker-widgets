@@ -1,4 +1,4 @@
-/* Health: the food bars, the water level, today's food, the streaks (Centrum Men, vitamin D and fiber gummies apart; creatine, with brain and body under it), and what a photo still asks. */
+/* Health: the food bars, the water level, today's food, the streaks (Centrum Men, vitamin D and fiber gummies apart; creatine, with its morning and night dose under it), and what a photo still asks. */
 var TIERS = [[500, 13], [365, 12], [200, 11], [150, 10], [100, 9], [60, 8], [45, 7], [30, 6], [21, 5], [14, 4], [7, 3], [3, 2], [1, 1]];
 const tierOf = n => { for (let i = 0; i < TIERS.length; i++) if (n >= TIERS[i][0]) return TIERS[i][1]; return 0; };
 const VITIC = on => CK.vit(on);
@@ -64,8 +64,8 @@ function waterLevelPanel(x, y, w, h, L, flat) {
     while (R.length > 1 && 24 + R.length * lh > h) R.splice(tall && R.length > 3 ? R.length - 3 : R.length - 1, 1);
     let Y = y + (h - 20 - R.length * lh) / 2 + 17; s += waterNum(X, Y, m, 19, L); Y += 1; R.forEach(r => { Y += lh; r[1].m = m; s += tf(X, Y, r[0], r[1], 11); }); return s;
   }
-  const IW = w - 12, X = x + 6, small = h < 200, name = wrap(L.name, IW, 13.5, 700, small ? 1 : 2), what = wrap(L.what, IW, 12, 400, small ? 1 : 2), fh = h - 9 - (L.lost ? 20 : 3) - 24 - name.length * 15 - what.length * 13.5 - (L.next ? 16 : 0) - 4, fw = fh * 84 / 164;
-  let Y = y + 7; s += waterBody(X + 2, Y, fh, L);
+  const IW = w - 12, X = x + 6, small = h < 200, name = wrap(L.name, IW, 13.5, 700, small ? 1 : 2), what = wrap(L.what, IW, 12, 400, small ? 1 : 2), room = h - 9 - (L.lost ? 20 : 3) - 24 - name.length * 15 - what.length * 13.5 - (L.next ? 16 : 0) - 4, fh = Math.min(room, (w - 60) * 164 / 84), fw = fh * 84 / 164;
+  let Y = y + 7 + (room - fh) / 2; s += waterBody(X + 2, Y, fh, L);
   // the three lines beside the body, with what each one is for
   const V = [[L.goal, "#9fdcff"], [L.fn, "#ffc46a"], [L.sv, "#ff8a7d"]], q = V.map(v => Y + fh * (160 - 156 * v[0] / L.goal) / 164 + (v[0] === L.goal ? 4 : 0)); for (let i = 1; i < 3; i++) if (q[i] < q[i - 1] + 15) q[i] = q[i - 1] + 15;
   V.forEach((v, i) => { const on = L.net >= v[0], c = on ? "#7fe3c8" : v[1], lx = X + fw + 6; s += tx(lx, q[i] + 4.5, fmt(v[0]), { s: 13.5, w: 700, c: c }); const nx = lx + tw(fmt(v[0]), 13.5, 700, F) + 4;
@@ -102,7 +102,7 @@ function streakBtn(x, y, w, h, o) {
   const ix = o.tight ? 25 : 36;   // beside the three supplement buttons there's less room
   s += o.tight ? at(o.ic, x + 4, y + h / 2 - 9.5, 19, 19) : at(o.ic, x + 7, y + h / 2 - 12, 24, 24);
   const T = (Y, v, q) => (sh ? '<g stroke="' + sh + '" stroke-width="3" stroke-linejoin="round" opacity=".85">' + tx(x + ix, Y, v, Object.assign({}, q, { c: sh })) + "</g>" : "") + tx(x + ix, Y, v, q), m = w - ix - 4 - (o.on ? 15 : 0);
-  s += T(y + h / 2 - 2.5, daysOf(o.n || 0, o.tight && (o.n > 99 || o.on || !o.left)), { s: 14.5, w: 700, c: "#fff", m: m }) + T(y + h / 2 + 12, o.label, { s: 11.5, w: 500, c: "#fff", m: w - ix - (o.tight ? 2 : 4) });
+  s += T(y + h / 2 - 2.5, o.top || daysOf(o.n || 0, o.tight && (o.n > 99 || o.on || !o.left)), { s: 14.5, w: 700, c: "#fff", m: m }) + T(y + h / 2 + 12, o.label, { s: 11.5, w: 500, c: "#fff", m: w - ix - (o.tight ? 2 : 4) });
   if (o.on) s += ci(x + w - 12, y + 12, 7.5, "#46d3b5") + pa("M" + n1(x + w - 15.5) + " " + (y + 12) + "l2.6 2.6 4.6-5", "none", "#04211b", 2, ' stroke-linecap="round" stroke-linejoin="round"');
   else if (o.n && !o.left) s += ci(x + w - 12, y + 12, 7.5, "#ffd23a") + tx(x + w - 12, y + 16.3, "!", { s: 12, w: 900, c: "#2b1f00", a: "middle" });
   hit(x, y, w, h, o.act, o.say);
@@ -148,15 +148,16 @@ function health(D) {
   const asks = (h.asks || []).filter(a => a && !gone[a.id]), rc = asks.filter(a => a.k === "r")[0], q = asks.filter(a => a.k !== "r")[0], a = asks[0];
   if (a && a.k === "r") return receipt(D, a, y, asks.length);
   // what's waiting on the phone counts right away
-  const T = { cal: [num(h.kcal), num(h.kcalT)], p: [num(h.p), num(h.pT)], c: [num(h.c), num(h.cT)], f: [num(h.f), num(h.fT)], caf: [num(h.caf), num(h.cafL, 400)] }, B = h.bars || {}, add = { cal: 0, p: 0, c: 0, f: 0 };
+  const T = { cal: [num(h.kcal), num(h.kcalT)], p: [num(h.p), num(h.pT)], c: [num(h.c), num(h.cT)], f: [num(h.f), num(h.fT)], na: [num(h.na), num(h.naL, 2300)], caf: [num(h.caf), num(h.cafL, 400)] }, B = h.bars || {}, add = { cal: 0, p: 0, c: 0, f: 0 };
   pend(D, "food").forEach(e => { if (e.kcal != null) { add.cal += num(e.kcal); add.p += num(e.p); add.c += num(e.c); add.f += num(e.f); } });
   // the Tracker's rule: a bar ends at the goal, or at today's amount once that's past it (then the goal is a mark inside)
   const bar = k => { const t = T[k], b = (B[k] || []).slice(), none = !b.length; if (none) b.push(0, 0, 0, 0, 0, 0, 1); if (add[k]) t[0] += add[k];
     if ((none || add[k]) && t[1] > 0) { const end = Math.max(t[0], t[1]); b[0] = t[0] / end; b[6] = t[1] / end; } if (none) b[2] = b[0] >= .9 && b[6] >= .95 ? 1 : 0; return b; };
   let oz = num(h.water); pend(D, "water").forEach(e => oz += num(e.oz));
   const goal = num(h.waterG, 100) || 100, size = num(h.bottle, 40) || 40;
-  const bars = [["cal", "calories", "Calories", ""], ["p", "protein", "Protein", " g"], ["c", "carbs", "Carbs", " g"], ["f", "fat", "Fat", " g"], ["caf", "caffeine", "Caffeine", " mg"]].map(k => { const b = bar(k[0]), t = T[k[0]]; return { k: k[1], l: k[2], v: fmt(Math.round(t[0])) + (t[1] > 0 ? " / " + fmt(Math.round(t[1])) : "") + k[3], b: b }; });
-  const foot = 108, need = q ? 168 : 0; let nb = q ? 2 : 5; while (nb > 2 && H - PAD - foot - y - nb * 44 - 30 - need < 52) nb--;
+  const bars = [["cal", "calories", "Calories", ""], ["p", "protein", "Protein", " g"], ["c", "carbs", "Carbs", " g"], ["f", "fat", "Fat", " g"]].concat(h.na == null ? [] : [["na", "sodium", "Sodium", " mg"]], [["caf", "caffeine", "Caffeine", " mg"]]).map(k => { const b = bar(k[0]), t = T[k[0]]; return { k: k[1], l: k[2], v: fmt(Math.round(t[0])) + (t[1] > 0 ? " / " + fmt(Math.round(t[1])) : "") + k[3], b: b }; });
+  const foot = 108, need = q ? 168 : 0; let nb = q ? 2 : bars.length; if (nb === 6 && H - PAD - foot - y - nb * 44 - 30 < 96) { bars.splice(4, 1); nb = 5; }   // sodium shows where two foods still fit under it
+  while (nb > 2 && H - PAD - foot - y - nb * 44 - 30 - need < 52) nb--;
   const flat = nb < 4, L = h.waterL == null || !num(h.waterSv) ? null : waterLevel(h, oz, goal), ww = L ? (flat ? 148 : 114) : flat ? 128 : 90, bw = IN - 12 - ww;
   for (let i = 0; i < nb; i++) O += foodBar(PAD, y + i * 44, bw, bars[i].k, bars[i].l, bars[i].v, bars[i].b);
   O += L ? waterLevelPanel(W - PAD - ww, y, ww, nb * 44 - 6, L, flat) : waterPanel(W - PAD - ww, y, ww, nb * 44 - 6, oz, goal, size, flat);
@@ -179,21 +180,21 @@ function health(D) {
   [[.25, "+¼"], [.5, "+½"], [1, "+1"]].forEach(b => { O += btn(X, Y, 53, 40, b[1], { bg: "rgba(91,179,240,.16)", bd: "rgba(91,179,240,.36)", c: "#8fd0f8", s: 14.5, pw: 12, pic: (px, py) => bottle(px, py - 14, 12, b[0]) }, { op: "water", oz: Math.round(size * b[0] * 10) / 10 }, "Add " + fmt(size * b[0]) + " oz of water"); X += 58; });
   O += btn(X, Y, 104, 40, "Food", { bg: A, c: "#12161b", s: 14.5, pw: 12, pic: (px, py) => PLUS(px + 6, py, 5.5, "#12161b", 2.2) }, { open: "food" }, "Add food"); X += 109;
   O += btn(X, Y, W - PAD - X, 40, "", { bg: alpha(A, .18), bd: alpha(A, .4), pic: cam(A), pw: 22 }, { open: "food", camera: 1 }, "Photo of food or a receipt");
-  // the streaks: Centrum Men, vitamin D and fiber gummies (one Vitamins button for a Tracker from before version 143); then creatine, with brain (10 g) and body (5 g or more) inside it: either one adds to creatine
+  // the streaks: Centrum Men, vitamin D and fiber gummies (one Vitamins button for a Tracker from before version 143); then creatine: one streak, with the morning (5 g) and night (10 g) doses under it, each with its brushing
   // a streak whose miss yesterday was forgiven smoulders until it's taken (the Tracker says which, since version 144)
   const smo = (k, on) => !on && (h.sm || []).indexOf(k) >= 0;
-  Y += 46; const last = k => { const l = pend(D, "supps").filter(e => (!e.which && k !== "fb") || e.which === k || (e.which === "vit" && (k === "mv" || k === "vd")) || (k === "cr" && e.which === "cr5")); return l.length ? l[l.length - 1] : null; };
-  const g0 = h.cr == 1 ? num(h.crG, 10) || 10 : 0, pc = last("cr"), g1 = pc ? (pc.on === false ? 0 : pc.which === "cr5" ? 5 : 10) : g0, v0 = h.vit == 1, pv = last("vit"), v1 = pv ? pv.on !== false : v0;
-  const bump = (n, was, now) => Math.max(0, num(n) + (now && !was ? 1 : was && !now ? -1 : 0)), body = h.crF == null ? h.crS : h.crF, all = bump(h.crT == null ? body : h.crT, g0 > 0, g1 > 0), cl = g1 > 0 ? 1 : num(h.crL, 1);
-  const apart = h.vd != null, vw = apart ? 156 : 98, cx = PAD + vw + 5, cw = IN - vw - 5, bw2 = (cw - 5) / 2, vn = bump(h.vitS, v0, v1), bn = bump(h.crS, g0 >= 10, g1 >= 10), dn = bump(body, g0 >= 5, g1 >= 5);
+  Y += 46; const last = k => { const l = pend(D, "supps").filter(e => (!e.which && k !== "fb" && k !== "crm") || e.which === k || (e.which === "vit" && (k === "mv" || k === "vd")) || (k === "crm" && e.which === "cr5")); return l.length ? l[l.length - 1] : null; };
+  const n0 = h.cr == 1, pc = last("cr"), nt = pc ? pc.on !== false : n0, a0 = h.crA == 1, pm = last("crm"), am = pm ? pm.on !== false : a0, any = am || nt, v0 = h.vit == 1, pv = last("vit"), v1 = pv ? pv.on !== false : v0;
+  const bump = (n, was, now) => Math.max(0, num(n) + (now && !was ? 1 : was && !now ? -1 : 0)), all = bump(h.crT == null ? h.crS : h.crT, a0 || n0, any), cl = any ? 1 : num(h.crL, 1);
+  const apart = h.vd != null, vw = apart ? 156 : 98, cx = PAD + vw + 5, cw = IN - vw - 5, bw2 = (cw - 5) / 2, vn = bump(h.vitS, v0, v1);
   if (apart) [["mv", "Centrum", "Centrum Men", v0, h.vitS, h.vitL], ["vd", "Vit D", "Vitamin D gummies", h.vd == 1, h.vdS, h.vdL], ["fb", "Fiber", "Fiber gummies", h.fb == 1, h.fbS, h.fbL]].forEach((b, i) => {
     const p = last(b[0]), on = p ? p.on !== false : b[3], n = bump(b[4], b[3], on);
     O += suppTile(PAD + i * 53, Y, 50, 56, { n: n, on: on, smo: smo(b[0], on), left: b[5] == null ? 1 : num(b[5]), label: b[1], ic: CK[b[0]](true), act: { op: "supps", which: b[0], on: !on }, say: b[2] + ", " + n + "-day streak" }); });
   else O += streakBtn(PAD, Y, vw, 56, { n: vn, on: v1, smo: smo("mv", v1), left: h.vitL == null ? 1 : h.vitL, label: "Vitamins", ic: VITIC(true), act: { op: "supps", which: "vit", on: !v1 }, say: "Vitamins, " + vn + "-day streak" });
-  const t = tierOf(all), cold = smo("crT", g1 > 0), fc = t ? FIREC[t] : ["#39424d", "#6b7480", "#9aa4b1"], lab = !all ? "Creatine streak" : all + (cl <= 0 ? "-day creatine · tonight" : "-day creatine streak");
+  const t = tierOf(all), cold = smo("crT", any), fc = t ? FIREC[t] : ["#39424d", "#6b7480", "#9aa4b1"], lab = !all ? "Creatine streak" : all + (cl <= 0 ? "-day creatine · tonight" : "-day creatine streak");
   O += (cold ? at(flame(0, [mix(fc[0], "#2a2422", .5), fc[0], fc[1]]), cx + 2, Y + 6, 9, 8) + pa("M" + n1(cx + 6.5) + " " + n1(Y + 5) + "c-3-2 2.5-3-.5-6", "none", "#b4bcc6", 1.3, ' stroke-linecap="round" opacity=".7"') : at(flame(0, [fc[0], fc[1], fc[2] || "#ffffff"]), cx + 1, Y, 11, 14)) + tx(cx + 16, Y + 11.5, lab, { s: 12.5, w: 700, c: t ? mix(fc[2] || fc[1], "#ffffff", .45) : SOFT, m: cw - 18 });
-  O += streakBtn(cx, Y + 17, bw2, 39, { n: bn, on: g1 >= 10, smo: smo("cr", g1 > 0), left: cl, label: apart ? "Brain 10 g" : "Brain · 10 g", tight: apart, ic: CK.cr(true), act: { op: "supps", which: "cr", on: !(g1 >= 10) }, say: "Creatine 10 grams: " + bn + "-day brain streak. Counts for body too." });
-  O += streakBtn(cx + bw2 + 5, Y + 17, bw2, 39, { n: dn, on: g1 >= 5, smo: smo("crF", g1 > 0), left: cl, label: apart ? "Body 5 g" : "Body · 5 g", tight: apart, ic: CK.cr5(true), act: g1 >= 10 ? { op: "none" } : { op: "supps", which: "cr5", on: !(g1 > 0) }, say: "Creatine 5 grams: " + dn + "-day body streak" });
+  [["crm", "5 g", "Morning", am, "Morning creatine, 5 grams, with brushing"], ["cr", (num(h.crG, 10) || 10) + " g", "Night", nt, "Night creatine, 10 grams, with brushing"]].forEach((b, i) => {
+    O += streakBtn(cx + i * (bw2 + 5), Y + 17, bw2, 39, { n: all, top: b[1], on: b[3], smo: cold, left: cl, label: b[2], tight: apart, ic: CK.cr(true), act: { op: "supps", which: b[0], on: !b[3] }, say: b[4] }); });
   return { svg: done(), hits: HITS, list: list };
 }
 

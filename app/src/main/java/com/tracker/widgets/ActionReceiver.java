@@ -28,8 +28,9 @@ public class ActionReceiver extends BroadcastReceiver {
             case "vd": return "Vitamin D";
             case "fb": return "Fiber gummies";
             case "vit": return "Vitamins";
-            case "cr": return "Creatine 10 g";
-            case "cr5": return "Creatine 5 g";
+            case "cr": return "Night creatine and brushing";
+            case "crm":
+            case "cr5": return "Morning creatine and brushing";
             case "cr15": return "Creatine 15 g (makes up last night)";
             default: return "Supplements";
         }
@@ -212,7 +213,7 @@ public class ActionReceiver extends BroadcastReceiver {
                     msg = "+" + Widgets.fmt(oz) + " oz water";
                     break;
                 }
-                case "supps": {   // which: "mv" (Centrum Men), "vd" (vitamin D), "fb" (fiber gummies), "vit" (the first two), "cr" (10 g of creatine) or "cr5" (5 g); none = all but the fiber
+                case "supps": {   // which: "mv" (Centrum Men), "vd" (vitamin D), "fb" (fiber gummies), "vit" (the first two), "cr" (the night creatine) or "crm" (the morning one; "cr5" before 5.15); none = all but the fiber
                     boolean on = !"false".equals(i.getStringExtra("on"));
                     String which = i.getStringExtra("which");
                     e.put("on", on);

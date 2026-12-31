@@ -312,7 +312,7 @@ public class MainActivity extends Activity {
     /** One tile: key, name, look, drawing, settings section on its page (0 = none), what the widget shows, its widget, and a second widget (or null). */
     private static final Object[][] TILES = {
             {"health", "Health", Look.tile("health"), "t_health", R.id.sec_health,
-                    "Today's bars for calories, protein, carbs, fat and caffeine, your water level (what you drank minus what was taken away, with your survival, functional and goal lines), what you ate with a score for each food, and your common foods to add again. Buttons for water, vitamins, creatine (10 g and 5 g), Add food and 📷. It also asks about photos Claude is not sure of, and splits shared receipts.\n\nSteps and active time aren't a widget: they go to the Tracker's Health section.", FoodWidget.class, null},
+                    "Today's bars for calories, protein, carbs, fat, sodium and caffeine, your water level (what you drank minus what was taken away, with your survival, functional and goal lines), what you ate with a score for each food, and your common foods to add again. Buttons for water, vitamins, creatine with brushing (morning 5 g, night 10 g), Add food and 📷. It also asks about photos Claude is not sure of, and splits shared receipts.\n\nSteps and active time aren't a widget: they go to the Tracker's Health section.", FoodWidget.class, null},
             {"money", "Money", Look.tile("money"), "t_money", 0,
                     "Checking, savings and cash with their change since the 1st, your Mom and Dad cards, this month's spending against last month, and recent entries. Buttons for − Spent, ＋ Got and 📷.", MoneyWidget.class, null},
             {"school", "School", Look.tile("school"), "t_school", 0,

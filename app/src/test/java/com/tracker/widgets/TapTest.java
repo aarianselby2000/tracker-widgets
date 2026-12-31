@@ -241,7 +241,7 @@ public class TapTest {
         w.getJSONObject("h").put("asks", q);
         WidgetData.prefs(c).edit().putString("w", w.toString()).commit();
         int id = put(FoodWidget.class, 372, 523);
-        tap(id, "Creatine 10");
+        tap(id, "Night creatine");
         assertEquals("supps", last().optString("op"));
         assertEquals("cr", last().optString("which"));
         tap(id, "Vitamins");
