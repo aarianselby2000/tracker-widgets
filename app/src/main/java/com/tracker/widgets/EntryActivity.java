@@ -73,6 +73,7 @@ public class EntryActivity extends Activity {
     private ImageView preview;
     private TextView photoMsg;
     private String pay = "Self";
+    private boolean left;                   // "Leftovers": the photo is what was left of a meal already logged (5.16)
     private boolean shared;                 // "Shared meal": a receipt is asked about before anything is logged (5.8)
     private final List<View> textOnly = new ArrayList<>(), photoOnly = new ArrayList<>();   // Add food: what shows without a photo, and with one
     private final List<View> manualOnly = new ArrayList<>();
@@ -104,6 +105,7 @@ public class EntryActivity extends Activity {
             if (cf != null) camFile = new File(cf);
             pay = b.getString("pay", "Self");
             shared = b.getBoolean("shared");
+            left = b.getBoolean("left");
         }
         if (!WidgetData.canSend(this)) {
             header("SET UP FIRST", null);
@@ -128,6 +130,7 @@ public class EntryActivity extends Activity {
         if (camFile != null) out.putString("camFile", camFile.getAbsolutePath());
         out.putString("pay", pay);
         out.putBoolean("shared", shared);
+        out.putBoolean("left", left);
     }
 
     // ---------- Health: Add food ----------
@@ -157,9 +160,13 @@ public class EntryActivity extends Activity {
         ViewGroup to = photo ? photoBox : box;
         if (mainText.getParent() != to) {
             ((ViewGroup) mainText.getParent()).removeView(mainText);
-            to.addView(mainText, photo ? photoBox.indexOfChild(sharedRow) + 1 : 1);   // under the switch, or under the title
+            to.addView(mainText, photo ? photoBox.indexOfChild(sharedRow) + 1 : 1);   // under the switches, or under the title
         }
-        mainText.setHint(photo ? "Add a note (optional), e.g. ate half" : FOOD_HINT);
+        mainText.setHint(!photo ? FOOD_HINT : left ? "Add a note (optional), e.g. just the potatoes" : "Add a note (optional), e.g. ate half");
+        sharedRow.setVisibility(left ? View.GONE : View.VISIBLE);
+        payLabel.setVisibility(left ? View.GONE : View.VISIBLE);
+        payRow.setVisibility(left ? View.GONE : View.VISIBLE);
+        photoMsg.setText(photoText());
         mainText.setMinLines(photo ? 1 : 2);
         foodGo.setText(photo ? "Send photo" : "Add");
     }
@@ -558,11 +565,12 @@ public class EntryActivity extends Activity {
         ml.topMargin = dp(6);
         photoBox.addView(photoMsg, ml);
         if (mode.equals("food")) {
-            photoBox.addView(sharedRow = sharedRow());
+            photoBox.addView(switchRow("Leftovers", "What was left of a meal you already logged", left, on -> { left = on; foodLayout(); }));
+            photoBox.addView(sharedRow = switchRow("Shared meal", "Asks what was yours on the receipt before anything is logged", shared, on -> shared = on));
             TextView pl = small("PAID WITH (FOR A RECEIPT)");
             LinearLayout.LayoutParams pll = full();
             pll.topMargin = dp(12);
-            photoBox.addView(pl, pll);
+            photoBox.addView(payLabel = pl, pll);
             payRow = new Flow(this);
             photoBox.addView(payRow, full());
             drawPay();
@@ -570,10 +578,12 @@ public class EntryActivity extends Activity {
         box.addView(photoBox, full());
     }
 
-    private View sharedRow;
+    private View sharedRow, payLabel;
 
-    /** The "Shared meal" switch: a receipt is then split on the Health widget before anything is logged. */
-    private View sharedRow() {
+    interface Flip { void set(boolean on); }
+
+    /** A switch with a line under it. "Leftovers": the photo lowers how much of the last meal was eaten. "Shared meal": a receipt is split on the Health widget before anything is logged. */
+    private View switchRow(String title, String about, boolean now, Flip flip) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -582,22 +592,22 @@ public class EntryActivity extends Activity {
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
         TextView a = new TextView(this), b = new TextView(this);
-        a.setText("Shared meal");
+        a.setText(title);
         a.setTextColor(INK);
         a.setTypeface(Typeface.DEFAULT_BOLD);
         a.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        b.setText("Asks what was yours on the receipt before anything is logged");
+        b.setText(about);
         b.setTextColor(look.muted);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         words.addView(a);
         words.addView(b);
         row.addView(words, weight(1, dp(10)));
         android.widget.Switch s = new android.widget.Switch(this);
-        s.setChecked(shared);
+        s.setChecked(now);
         s.setThumbTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{look.accent, 0xFFB7BFCA}));
         s.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{look.tint(0x88), 0x44FFFFFF}));
-        s.setContentDescription("Shared meal");
-        s.setOnCheckedChangeListener((v, on) -> shared = on);
+        s.setContentDescription(title);
+        s.setOnCheckedChangeListener((v, on) -> flip.set(on));
         row.addView(s);
         row.setOnClickListener(v -> s.toggle());
         LinearLayout.LayoutParams lp = full();
@@ -676,10 +686,15 @@ public class EntryActivity extends Activity {
             bm = BitmapFactory.decodeByteArray(raw, 0, raw.length);
         }
         if (bm != null) preview.setImageBitmap(bm);
-        photoMsg.setText(mode.equals("money") ? "Claude reads the total when the Tracker next opens, and adds it to Money with the card below."
-                : "Claude reads it when the Tracker next opens: food is estimated from the picture, a label's numbers are read, and a receipt's total goes to Money.");
+        photoMsg.setText(photoText());
         foodLayout();
         if (moneyRedraw != null) moneyRedraw.run();
+    }
+
+    private String photoText() {
+        return mode.equals("money") ? "Claude reads the total when the Tracker next opens, and adds it to Money with the card below."
+                : left ? "Claude compares it with what you logged in the last 4 hours and lowers what you ate."
+                : "Claude reads it when the Tracker next opens: food is estimated from the picture, a label's numbers are read, and a receipt's total goes to Money.";
     }
 
     /** Reads a photo at a size close to what's sent, turned the right way up. */
@@ -726,6 +741,10 @@ public class EntryActivity extends Activity {
 
     private void sendPhoto(String note) {
         try {
+            if (left && mode.equals("food")) {
+                send(new JSONObject().put("op", "photo").put("note", cut(note, 200)).put("left", true).put("pay", "skip").put("img", photoB64), "Leftovers photo added. Claude lowers what you ate when it reads it.");
+                return;
+            }
             JSONObject e = new JSONObject().put("op", "photo").put("note", cut(note, 200)).put("pay", pay).put("img", photoB64);
             if (shared && mode.equals("food")) e.put("shared", true);
             send(e, shared && mode.equals("food") ? "Photo added. Once Claude reads it, say what was yours on the Health widget." : "Photo added. Claude reads it when the Tracker next opens.");
